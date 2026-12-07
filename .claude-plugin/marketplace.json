@@ -1,0 +1,17 @@
+{
+  "name": "sloppify",
+  "owner": {
+    "name": "mjlading",
+    "url": "https://github.com/mjlading"
+  },
+  "description": "The sloppify skill: maximum AI slop on demand, plus a slop score for any page.",
+  "plugins": [
+    {
+      "name": "sloppify",
+      "source": "./",
+      "description": "Make the most exaggerated AI-slop designs possible, in four flavors, and score how sloppy any website, page or README is.",
+      "category": "design",
+      "tags": ["ai-slop", "parody", "design", "audit"]
+    }
+  ]
+}

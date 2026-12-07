@@ -1,0 +1,13 @@
+{
+  "name": "sloppify",
+  "version": "1.0.0",
+  "description": "Make the most exaggerated AI-slop designs possible, in four flavors, and score how sloppy any website, page or README is.",
+  "author": {
+    "name": "mjlading",
+    "url": "https://github.com/mjlading"
+  },
+  "homepage": "https://github.com/mjlading/sloppify",
+  "repository": "https://github.com/mjlading/sloppify",
+  "license": "MIT",
+  "keywords": ["ai-slop", "parody", "design", "landing-page", "audit", "skill"]
+}
