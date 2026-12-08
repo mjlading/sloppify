@@ -429,6 +429,7 @@ async function streamCerebras(env, textPrompt, screenshot, writer, encoder) {
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buf = "";
   let finishReason = null;
+  let wroteChars = 0;
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
@@ -439,16 +440,23 @@ async function streamCerebras(env, textPrompt, screenshot, writer, encoder) {
       buf = buf.slice(cut + 1);
       if (!line.startsWith("data: ") || line === "data: [DONE]") continue;
       const chunk = JSON.parse(line.slice(6));
+      if (chunk.error) {
+        if (!wroteChars) return false;
+        throw new Error(chunk.error?.message || "Instant slop stopped with an error.");
+      }
       const choice = chunk.choices?.[0];
       if (choice?.finish_reason) finishReason = choice.finish_reason;
       const text = choice?.delta?.content;
       if (text) {
+        wroteChars += text.length;
         await writer.write(
           encoder.encode(`event: content_block_delta\ndata: ${JSON.stringify({ type: "content_block_delta", delta: { type: "text_delta", text } })}\n\n`),
         );
       }
     }
   }
+  // Empty stream (e.g. transient provider hiccup or filter): leave writer open so caller falls back to Claude.
+  if (!wroteChars) return false;
   const stop_reason = finishReason === "length" ? "max_tokens" : "end_turn";
   await writer.write(encoder.encode(`event: message_delta\ndata: ${JSON.stringify({ type: "message_delta", delta: { stop_reason } })}\n\n`));
   await writer.write(encoder.encode(`event: message_stop\ndata: {"type":"message_stop"}\n\n`));

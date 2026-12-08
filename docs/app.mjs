@@ -294,7 +294,7 @@ const previewable = (text) => {
 const extractHtml = (text) => {
   const start = text.search(/<!DOCTYPE html|<html[\s>]/i);
   const end = text.lastIndexOf("</html>");
-  if (start < 0) throw new Error("Claude's reply wasn't slop, or even a web page. Try again.");
+  if (start < 0) throw new Error("The reply wasn't slop, or even a web page. Try again.");
   return text.slice(start, end > start ? end + 7 : undefined);
 };
 
