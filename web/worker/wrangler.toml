@@ -31,4 +31,8 @@ name = "FETCH_BURST"
 namespace_id = "1002"
 simple = { limit = 30, period = 60 }
 
+# Headless browser binding for screenshots when sloppifying a site (Free plan: 10 min/day).
+[browser]
+binding = "BROWSER"
+
 # The Anthropic key is a secret, never in this file: npx wrangler secret put ANTHROPIC_API_KEY

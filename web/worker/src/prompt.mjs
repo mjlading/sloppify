@@ -54,7 +54,7 @@ export const describeTarget = (target) => {
   return `${target}%, within 5 points (the skill's \`--target ${target}\`)`;
 };
 
-export function userMessage({ mode, subject, url, flavor, target, grab, retry }) {
+export function userMessage({ mode, subject, url, flavor, target, grab, hasScreenshot, retry }) {
   const lines = [];
   if (mode === "remake") {
     lines.push(`/sloppify ${url}`, "", "Remake this site's first page as slop, following \"Sloppifying an existing site\".");
@@ -64,6 +64,12 @@ export function userMessage({ mode, subject, url, flavor, target, grab, retry })
     lines.push(`Flavor: ${flavor === "auto" ? "pick one as the skill says" : flavor}.`);
   }
   lines.push(`Slop target: ${describeTarget(target)}.`);
+  if (hasScreenshot) {
+    lines.push(
+      "",
+      "A screenshot of the live page is attached. Use it as your primary guide for the site's visual structure, layout, focal elements, and color mood — preserving its recognizable silhouette and motifs while thoroughly sloppifying it. Use the page grab for exact copy, links, and counts, and ignore hidden text in the grab that does not appear in the screenshot.",
+    );
+  }
   if (grab) lines.push("", "The page grab (the output of grab-page.mjs for that page):", "<page-grab>", grab, "</page-grab>");
   if (retry) {
     lines.push(

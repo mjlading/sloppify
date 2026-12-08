@@ -7,6 +7,7 @@
 //
 // Scoring and inlining the kit run in the visitor's browser, so this Worker stays within the Free plan.
 
+import { Buffer } from "node:buffer";
 import Anthropic from "@anthropic-ai/sdk";
 import { fetchText, normalizeTarget } from "../../../skills/sloppify/scripts/lib/fetch-page.mjs";
 import { formatGrab, grabPage } from "../../../skills/sloppify/scripts/lib/grab-core.mjs";
@@ -84,6 +85,64 @@ async function fetchPage(url) {
   const cssFailures = [];
   results.forEach((r, i) => (r.status === "fulfilled" ? css.push(r.value.text) : cssFailures.push(hrefs[i])));
   return { url: page.url, html: page.text, css, cssFailures };
+}
+
+// Best-effort screenshot of a public page via Cloudflare Browser Run, cached in KV for 1 hour so
+// retries and repeat remakes don't re-spend the Free plan's 10 min/day browser budget.
+async function captureScreenshot(env, url) {
+  if (!env.BROWSER?.quickAction) return null;
+  const cacheKey = `shot:${url.href}`;
+  if (env.LIMITS) {
+    try {
+      const cached = await env.LIMITS.get(cacheKey);
+      if (cached) return { mediaType: "image/jpeg", data: cached };
+    } catch {
+      // Ignore KV read errors and try a live capture.
+    }
+  }
+  try {
+    const capture = env.BROWSER.quickAction("screenshot", {
+      url: url.href,
+      viewport: { width: 1280, height: 800 },
+      gotoOptions: { waitUntil: "networkidle2", timeout: 8000 },
+      screenshotOptions: { type: "jpeg", quality: 75, encoding: "base64" },
+      bestAttempt: true,
+    }).catch(() => null);
+    const res = await Promise.race([
+      capture,
+      new Promise((resolve) => setTimeout(() => resolve(null), 12000)),
+    ]);
+    if (!res?.ok) return null;
+    const ct = (res.headers.get("content-type") || "").toLowerCase();
+    let mediaType = "image/jpeg";
+    let data = "";
+    if (ct.includes("text/plain")) {
+      const raw = (await res.text()).trim();
+      const match = raw.match(/^data:(image\/[a-z+.-]+);base64,(.+)$/i);
+      if (match) {
+        mediaType = match[1].toLowerCase();
+        data = match[2];
+      } else {
+        data = raw;
+      }
+    } else if (ct.includes("image/")) {
+      mediaType = ct.split(";")[0].trim();
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (!bytes.byteLength || bytes.byteLength > 3_000_000) return null;
+      data = Buffer.from(bytes).toString("base64");
+    }
+    if (!data || data.length > 4_000_000) return null;
+    if (env.LIMITS && mediaType === "image/jpeg") {
+      try {
+        await env.LIMITS.put(cacheKey, data, { expirationTtl: 60 * 60 });
+      } catch {
+        // Non-fatal: still return the screenshot.
+      }
+    }
+    return { mediaType, data };
+  } catch {
+    return null;
+  }
 }
 
 async function handlePage(request, env, cors) {
@@ -167,13 +226,26 @@ function generate(env, params) {
   const run = async () => {
     try {
       let grab;
+      let screenshot = null;
       if (params.mode === "remake") {
         const url = publicUrl(params.url);
         if (!url) throw new Error("Give a public website address, such as stripe.com.");
         await send({ type: "status", phase: "reading", message: `Reading ${url.hostname}` });
-        const page = await fetchText(url.href, { timeoutMs: 12000, maxBytes: 2_000_000 });
-        grab = formatGrab(grabPage(page.text), { target: url.href, finalUrl: page.url }).slice(0, 12000);
-        params.url = url.href;
+        const [pageResult, shotResult] = await Promise.allSettled([
+          fetchText(url.href, { timeoutMs: 12000, maxBytes: 2_000_000 }),
+          captureScreenshot(env, url),
+        ]);
+        screenshot = shotResult.status === "fulfilled" ? shotResult.value : null;
+        if (pageResult.status === "fulfilled") {
+          const page = pageResult.value;
+          grab = formatGrab(grabPage(page.text), { target: url.href, finalUrl: page.url }).slice(0, 12000);
+          params.url = url.href;
+        } else if (screenshot) {
+          // Raw fetch was blocked, but the headless browser captured the page: remake from the screenshot.
+          params.url = url.href;
+        } else {
+          throw pageResult.reason;
+        }
       }
       await send({ type: "status", phase: "thinking", message: "Claude is planning the page" });
 
@@ -184,13 +256,20 @@ function generate(env, params) {
       }
       const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
       const model = env.MODEL || "claude-haiku-5-5";
+      const textPrompt = userMessage({ ...params, grab, hasScreenshot: Boolean(screenshot) });
+      const content = screenshot
+        ? [
+            { type: "image", source: { type: "base64", media_type: screenshot.mediaType, data: screenshot.data } },
+            { type: "text", text: textPrompt },
+          ]
+        : textPrompt;
       const body = {
         model,
         max_tokens: 32000,
         stream: true,
         output_config: { effort: env.EFFORT || "medium" },
         system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral", ttl: "1h" } }],
-        messages: [{ role: "user", content: userMessage({ ...params, grab }) }],
+        messages: [{ role: "user", content }],
       };
       // Refusal fallbacks exist on Sonnet and Opus, not on Haiku.
       if (!model.startsWith("claude-haiku")) {
