@@ -1,0 +1,327 @@
+// The sloppify web tool. The Worker writes pages with Claude and fetches sites; everything else (adding the
+// slop kit, scoring, previewing) happens here in the browser, with the same code the skill's scripts use.
+
+import { parseGoal, scorePage } from "./vendor/slop-core.mjs";
+import { inlineKit } from "./vendor/inline-core.mjs";
+
+const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
+const API = LOCAL ? "http://127.0.0.1:8771" : document.querySelector('meta[name="sloppify-api"]').content;
+const $ = (id) => document.getElementById(id);
+
+// ===== Mode switch (a tablist with arrow-key navigation) =====
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+const selectTab = (tab, focus = false) => {
+  for (const t of tabs) {
+    const on = t === tab;
+    t.setAttribute("aria-selected", String(on));
+    t.tabIndex = on ? 0 : -1;
+    $(t.getAttribute("aria-controls")).hidden = !on;
+  }
+  if (focus) tab.focus();
+  history.replaceState(null, "", `#${tab.id.slice(4)}`);
+};
+for (const tab of tabs) {
+  tab.addEventListener("click", () => selectTab(tab));
+  tab.addEventListener("keydown", (e) => {
+    const i = tabs.indexOf(tab);
+    const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    selectTab(tabs[(next + tabs.length) % tabs.length], true);
+  });
+}
+const fromHash = tabs.find((t) => t.id === `tab-${location.hash.slice(1)}`);
+if (fromHash) selectTab(fromHash);
+
+// Typing a percentage picks the "About N%" option.
+for (const n of document.querySelectorAll('input[name="exact"]')) {
+  n.addEventListener("focus", () => (n.closest("label").querySelector('input[type="radio"]').checked = true));
+}
+
+// ===== Shared pieces =====
+let kit;
+const loadKit = async () =>
+  (kit ??= Promise.all(["vendor/slop-kit.css", "vendor/slop-kit.js"].map((f) => fetch(f).then((r) => r.text()))).then(
+    ([css, js]) => ({ css, js }),
+  ));
+
+const VERDICTS = {
+  100: "Maximum slop",
+  75: "Certified slop",
+  50: "Sloppy",
+  25: "A dash of slop",
+  0: "Suspiciously human",
+};
+const verdict = (score) => VERDICTS[score.level.at];
+
+const setStatus = (text, error = false) => {
+  $("status").textContent = text;
+  $("status").classList.toggle("error", error);
+};
+
+const resetResult = () => {
+  $("result").hidden = false;
+  for (const id of ["scorebar", "preview", "tools", "checks"]) $(id).hidden = true;
+  $("frame").removeAttribute("srcdoc");
+  $("checks").open = false;
+  setStatus("");
+};
+
+const readTarget = (form) => {
+  const choice = form.querySelector('input[name="target"]:checked').value;
+  if (choice !== "exact") return choice;
+  const n = Math.round(Number(form.querySelector('input[name="exact"]').value) / 5) * 5;
+  return String(Math.max(5, Math.min(95, n || 30)));
+};
+const goalFor = (target) => parseGoal(target === "default" ? "50+" : target === "max" ? "100" : target);
+const describeGoal = (target) =>
+  target === "default" ? "50% or more" : target === "max" ? "every check" : `about ${target}%`;
+const onTarget = (score) => !score.targetNote || score.targetNote.includes("reached");
+
+async function apiError(res) {
+  try {
+    return (await res.json()).error || `The tool answered ${res.status}.`;
+  } catch {
+    return `The tool answered ${res.status}.`;
+  }
+}
+
+async function fetchPage(url) {
+  const res = await fetch(`${API}/api/page?url=${encodeURIComponent(url)}`);
+  if (!res.ok) throw new Error(await apiError(res));
+  return res.json();
+}
+
+// ===== Reading Claude's stream =====
+// The Worker sends its own "sloppify" events, then the Messages API's event stream untouched.
+async function streamPage(body, onProgress) {
+  const res = await fetch(`${API}/api/generate`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(await apiError(res));
+
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  let text = "";
+  let stopReason;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    let cut;
+    while ((cut = buffer.indexOf("\n\n")) >= 0) {
+      const raw = buffer.slice(0, cut);
+      buffer = buffer.slice(cut + 2);
+      const event = raw.match(/^event: (.*)$/m)?.[1];
+      const data = raw.match(/^data: (.*)$/m)?.[1];
+      if (!data) continue;
+      const msg = JSON.parse(data);
+      if (event === "sloppify") {
+        if (msg.type === "error") throw new Error(msg.message);
+        onProgress({ phase: msg.phase, message: msg.message, text });
+      } else if (msg.type === "content_block_delta" && msg.delta?.type === "text_delta") {
+        text += msg.delta.text;
+        onProgress({ phase: "writing", text });
+      } else if (msg.type === "message_delta") {
+        stopReason = msg.delta?.stop_reason ?? stopReason;
+      } else if (msg.type === "error") {
+        throw new Error(msg.error?.type === "overloaded_error" ? "Claude is busy right now. Try again in a minute." : msg.error?.message || "Claude stopped with an error.");
+      }
+    }
+  }
+  if (stopReason === "refusal") throw new Error("Claude declined to write this page. Try another subject.");
+  if (stopReason === "max_tokens") throw new Error("The page came out too long to finish. Try again.");
+  return text;
+}
+
+// Claude is asked for the document alone; this trims anything around it, just in case.
+const extractHtml = (text) => {
+  const start = text.search(/<!DOCTYPE html|<html[\s>]/i);
+  const end = text.lastIndexOf("</html>");
+  if (start < 0) throw new Error("Claude's reply wasn't a web page. Try again.");
+  return text.slice(start, end > start ? end + 7 : undefined);
+};
+
+// ===== Showing results =====
+function showScore(score, { before } = {}) {
+  const bar = $("scorebar");
+  bar.replaceChildren();
+  const box = document.createElement("div");
+  box.className = "score";
+  box.innerHTML = `<span class="pct"></span><span class="verdict"></span>`;
+  box.querySelector(".pct").textContent = `${score.pct}%`;
+  box.querySelector(".verdict").textContent = verdict(score);
+  if (before) {
+    const was = document.createElement("span");
+    was.className = "was";
+    was.textContent = `The original scored ${before.pct}%.`;
+    box.append(was);
+  }
+  bar.append(box);
+  if (score.thin) {
+    const p = document.createElement("p");
+    p.className = "note";
+    p.textContent = `Only ${score.words} words came back, so this page probably fills itself in with JavaScript and the score undercounts. Save it from your browser and paste its HTML instead.`;
+    bar.append(p);
+  }
+  bar.hidden = false;
+  showChecks(score);
+}
+
+function showChecks(score) {
+  const list = $("checks-list");
+  list.replaceChildren();
+  for (const group of ["Visual", "Structure", "Motion", "Copy"]) {
+    const rows = score.results.filter((r) => r.group === group);
+    if (!rows.length) continue;
+    const section = document.createElement("section");
+    section.className = "check-group";
+    const h = document.createElement("h3");
+    h.textContent = group;
+    const ul = document.createElement("ul");
+    for (const r of rows) {
+      const full = score.audit ? r.credit >= 1 : r.pass;
+      const li = document.createElement("li");
+      li.className = full ? "hit" : "miss";
+      const mark = document.createElement("span");
+      mark.className = "mark";
+      mark.textContent = full ? "✓" : r.credit > 0 ? "~" : "✗";
+      mark.setAttribute("aria-label", full ? "present" : r.credit > 0 ? "a trace" : "absent");
+      const label = document.createElement("span");
+      label.className = "label-text";
+      label.textContent = r.label;
+      const count = document.createElement("span");
+      count.className = "count";
+      count.textContent = `${r.n} / ${r.min}`;
+      li.append(mark, label, count);
+      if (score.audit && r.examples.length) {
+        const ev = document.createElement("span");
+        ev.className = "evidence";
+        ev.textContent = r.examples.map((e) => `“${e}”`).join("  ");
+        li.append(ev);
+      }
+      ul.append(li);
+    }
+    section.append(h, ul);
+    list.append(section);
+  }
+  const present = score.audit ? score.inFull : score.passed;
+  $("checks-summary").textContent = `${present} of ${score.total} tells ${score.audit ? "found" : "present"}: see all checks`;
+  $("checks").hidden = false;
+}
+
+let current = { html: "", name: "slop.html" };
+function showPage(html, name) {
+  current = { html, name };
+  $("frame").srcdoc = html;
+  $("preview").hidden = false;
+  $("tools").hidden = false;
+}
+$("open").addEventListener("click", () => {
+  const url = URL.createObjectURL(new Blob([current.html], { type: "text/html" }));
+  window.open(url, "_blank", "noopener");
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+});
+$("download").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([current.html], { type: "text/html" }));
+  a.download = current.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+});
+
+const slug = (s) => s.toLowerCase().replace(/^https?:\/\//, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48);
+
+// ===== Make a page / sloppify a site =====
+async function generate(form) {
+  const mode = form.dataset.mode;
+  const target = readTarget(form);
+  const goal = goalFor(target);
+  const flavor = form.querySelector('input[name="flavor"]:checked').value;
+  const subject = form.elements.subject?.value.trim() ?? "";
+  const url = form.elements.url?.value.trim() ?? "";
+  const name = mode === "remake" ? `${slug(url)}-sloppified.html` : `${slug(subject) || "slop-page"}.html`;
+
+  const { css, js } = await loadKit();
+  const before = mode === "remake" ? fetchPage(url).then((p) => scorePage({ html: p.html, linkedCss: p.css, audit: true, fetched: true })) : null;
+  before?.catch(() => {}); // a site that blocks our reader just has no "before" score
+
+  const started = Date.now();
+  let retry;
+  let score;
+  let page;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    let lastPreview = 0;
+    const text = await streamPage({ mode, subject, url, flavor, target, retry }, ({ phase, message, text }) => {
+      const secs = Math.round((Date.now() - started) / 1000);
+      const again = attempt > 1 ? " (second try)" : "";
+      if (phase === "writing") {
+        setStatus(`Claude is writing the page${again}: ${(text.length / 1024).toFixed(0)} KB so far, ${secs} s.`);
+        // Show the page filling in, a couple of times a second at most.
+        if (Date.now() - lastPreview > 2500 && /<body/i.test(text)) {
+          lastPreview = Date.now();
+          showPage(inlineKit(text.slice(text.search(/<!DOCTYPE html|<html[\s>]/i)), { css, js }), name);
+        }
+      } else {
+        setStatus(`${message}${again}…`);
+      }
+    });
+    page = inlineKit(extractHtml(text), { css, js });
+    score = scorePage({ html: page, kind: "landing", goal });
+    if (onTarget(score) || attempt === 2) break;
+    // One more try, telling Claude exactly which checks to fix.
+    const short = score.pct < goal.pct;
+    retry = {
+      pct: score.pct,
+      checks: short
+        ? score.results.filter((r) => !r.pass).map((r) => `${r.label}: ${r.hint}`)
+        : [`Too sloppy for the target: leave out some of these tells: ${score.results.filter((r) => r.pass).map((r) => r.label).join(", ")}`],
+    };
+    showPage(page, name);
+  }
+
+  showPage(page, name);
+  const beforeScore = before ? await before.catch(() => null) : null;
+  showScore(score, { before: beforeScore });
+  const secs = Math.round((Date.now() - started) / 1000);
+  setStatus(
+    onTarget(score)
+      ? `Done in ${secs} s, on target (${describeGoal(target)}).`
+      : `Done in ${secs} s. It missed the target (${describeGoal(target)}) after two tries, but here it is anyway.`,
+  );
+}
+
+// ===== Score a site =====
+async function scoreSite(form) {
+  const html = form.elements.html.value.trim();
+  const url = form.elements.url.value.trim();
+  if (!html && !url) throw new Error("Give a website address, or paste a page's HTML.");
+  setStatus(html ? "Scoring the pasted page…" : `Reading ${url}…`);
+  const page = html ? { html, css: [] } : await fetchPage(url);
+  const score = scorePage({ html: page.html, linkedCss: page.css, audit: true, fetched: true });
+  showScore(score);
+  $("checks").open = true;
+  const what = html ? "The pasted page" : new URL(page.url).hostname;
+  const css = page.css.length ? `, with ${page.css.length} stylesheet${page.css.length === 1 ? "" : "s"}` : "";
+  const missed = page.cssFailures?.length ? ` ${page.cssFailures.length} more couldn't be read, so the score may undercount.` : "";
+  setStatus(`${what}, scored${css}.${missed}`);
+}
+
+for (const form of document.querySelectorAll("form.panel")) {
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const buttons = document.querySelectorAll(".go");
+    buttons.forEach((b) => (b.disabled = true));
+    resetResult();
+    $("result").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    try {
+      await (form.dataset.mode === "score" ? scoreSite(form) : generate(form));
+    } catch (err) {
+      setStatus(err.message === "Failed to fetch" ? "The tool couldn't be reached. Check your connection and try again." : err.message, true);
+    } finally {
+      buttons.forEach((b) => (b.disabled = false));
+    }
+  });
+}

@@ -1,0 +1,1548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style data-slop-kit>
+/* slop-kit v2 - the floor, not the ceiling.
+ *
+ * CLASS INDEX (compose pages from these; slop-kit.js adds the behavior)
+ *   Page        .announce-bar (gradient strip above the nav), .slop-bg (fixed dot grid + noise; put .orb children
+ *               inside), .container, .section, .hero, .divider (gradient hairline: put one between every section)
+ *   Orbs        .orb + one of .orb-violet .orb-fuchsia .orb-blue .orb-cyan (absolute, blurred, drifting)
+ *   Type        .headline, .lead, .eyebrow, .section-title, .section-sub, .section-head (wrapper),
+ *               .gradient-text (animated), .glow-text, .neon-text (cyan glow), .muted, .text-center,
+ *               .serif-accent (one italic serif word inside a sans headline), .mono-label ("[ 01 ] // FEATURES"),
+ *               .meta (mono "A · B · C" strings), .arrow-link (link with a → that springs on hover)
+ *   Nav         .nav, .nav-links, .logo, .logo-mark
+ *   Buttons     .btn-slop (gradient + glow + shimmer; click = confetti + toast), .btn-ghost, .row (centered flex)
+ *   Badges      .badge-pill, .pulse-dot, .chip (small pill), .chip-up (green trend chip)
+ *   Cards       .glass-card (glass + heavy shadow + glow + bouncy hover lift + pointer spotlight; nest them freely),
+ *               .accent-stripe (lazy 4px left border), .gradient-border (rotating rainbow conic border),
+ *               .icon-tile (emoji in gradient tile), .popular (scaled tier) + .popular-badge,
+ *               .check-list (draws a ✅ before each <li> itself: write the items without one)
+ *   Grids       .grid-2, .grid-3, .grid-4, .bento + .span-2, .split (two columns, text + visual)
+ *   Hero bits   .mockup + .mockup-bar (three empty <span>s become the dots) + .mockup-body, .fake-line, .fake-bars > span (style="--h:60%"),
+ *               .blob (3D gradient sphere), .avatar, .avatar-stack, .stars, .float
+ *   Sections    .marquee > .marquee-track > items (auto-duplicated for a seamless loop),
+ *               .stat-number, .stat-label, .step-num, .quote, .faq (on <details>), .cta-banner,
+ *               .input-slop (inside .input-row next to its button), .footer, .footer-grid, .footer-bottom
+ *   Motion      .reveal (fades up on scroll, staggered among siblings; do not combine with .float),
+ *               .scroll-cue (a "↓ Scroll to explore" that bounces forever)
+ *
+ * FLAVORS  <html data-flavor="..."> (default: classic purple)
+ *   editorial   the "second wave": cream #f4f1ea, terracotta #d97757, serif headlines, mono labels
+ *   terminal    dev-tool slop: near-black, acid green #a3e635, monospace everything, neon glow
+ *   light       light-mode SaaS: white, indigo #4f46e5 buttons with an indigo glow, pastel lavender-pink orbs
+ *   In your own styles, color text with var(--text), var(--text-soft) and var(--muted), never #fff,
+ *   so the page works in every flavor.
+ *   A link can open any page in a flavor: page.html?flavor=terminal (classic, editorial, terminal, light).
+ *
+ * DATA HOOKS (slop-kit.js)
+ *   data-typewriter="Word one|Word two|Word three"   cycles words with a caret; write the first word as the
+ *                                                    element's text and put .gradient-text on this element itself
+ *   data-count="10" data-prefix="" data-suffix="K+"  counts up on scroll; keep the final value as the text
+ *   data-sparkles                                    sparkles drift up out of this element (give it position)
+ *   data-toast="🎉 Custom message"                   toast text for a .btn-slop or [data-confetti] click
+ *   data-confetti                                    confetti on click for any element
+ *   data-parallax="0.15"                             drifts at a different scroll speed (on a wrapper with no
+ *                                                    transform of its own)
+ *
+ * The kit auto-adds a .slop-bg with four orbs if the page has none, a cursor glow, the toast host, an
+ * "Ask AI ✨" chat bubble with a pulsing ring (.fab-ai), and a bottom-left .slop-dock holding a
+ * "⚡ Built with AI" badge (.built-with) and a "🎨 Flavor: Classic" pill (.flavor-pill) that cycles the
+ * page through all four flavors with a crossfade, confetti and a toast.
+ * To make the badge a link, write your own <a class="built-with" href="..."> anywhere in <body>; the kit
+ * moves it into the dock instead of adding one.
+ * Opt out with data-no-fab / data-no-badge / data-no-flavors on <body>.
+ * Custom properties live on :root; override them in your own <style> (light mode, other brand colors).
+ */
+
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;700&display=swap");
+
+@property --angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+:root {
+  --bg: #030014;
+  --surface: rgba(255, 255, 255, 0.05);
+  --border: rgba(255, 255, 255, 0.1);
+  --text: #ffffff;
+  --muted: #94a3b8;
+  --violet: #8b5cf6;
+  --indigo: #6366f1;
+  --fuchsia: #d946ef;
+  --pink: #ec4899;
+  --cyan: #22d3ee;
+  --grad-classic: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  --grad-hyper: linear-gradient(90deg, #8b5cf6, #d946ef, #3b82f6, #8b5cf6);
+  --grad-aurora: linear-gradient(120deg, #22d3ee, #8b5cf6 40%, #ec4899 80%);
+  --glow: 0 0 40px -5px rgba(var(--accent-rgb), 0.6), 0 0 80px -20px rgba(var(--accent2-rgb), 0.4);
+  --glow-strong: 0 0 60px -5px rgba(var(--accent-rgb), 0.85), 0 0 120px -20px rgba(var(--accent2-rgb), 0.6);
+  --radius: 24px;
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --accent-rgb: 139, 92, 246;
+  --accent2-rgb: 236, 72, 153;
+  --accent-light: #c4b5fd;
+  --text-soft: #cbd5e1;
+  --panel: rgba(15, 10, 40, 0.8);
+  --nav-bg: rgba(3, 0, 20, 0.6);
+  --card-solid: #0e0a29;
+  --dot: rgba(255, 255, 255, 0.15);
+  --line: rgba(255, 255, 255, 0.08);
+  --orb-1: #7c3aed;
+  --orb-2: #d946ef;
+  --orb-3: #3b82f6;
+  --orb-4: #22d3ee;
+  --grad-blob: radial-gradient(circle at 30% 30%, #f0abfc, #8b5cf6 40%, #1e1b4b 100%);
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Instrument Serif", "Playfair Display", Georgia, serif;
+  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, Consolas, monospace;
+}
+
+/* ===== Base ===== */
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+[id] { scroll-margin-top: 112px; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  line-height: 1.6;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: rgb(var(--accent-rgb)); color: #fff; }
+::-webkit-scrollbar { width: 10px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--grad-classic); border-radius: 9999px; }
+a { color: inherit; text-decoration: none; }
+img, svg { max-width: 100%; }
+
+/* ===== Background layers ===== */
+.slop-bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.slop-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+  background-size: 24px 24px;
+  -webkit-mask-image: radial-gradient(ellipse at 50% 30%, #000 20%, transparent 70%);
+  mask-image: radial-gradient(ellipse at 50% 30%, #000 20%, transparent 70%);
+}
+.slop-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(120px);
+  opacity: 0.5;
+  pointer-events: none;
+  animation: drift 20s ease-in-out infinite alternate;
+}
+.orb-violet { width: 600px; height: 600px; background: var(--orb-1); top: -200px; left: -150px; }
+.orb-fuchsia { width: 500px; height: 500px; background: var(--orb-2); top: 25%; right: -180px; animation-delay: -5s; opacity: 0.4; }
+.orb-blue { width: 700px; height: 700px; background: var(--orb-3); bottom: -320px; left: 25%; animation-delay: -10s; opacity: 0.35; }
+.orb-cyan { width: 380px; height: 380px; background: var(--orb-4); top: 55%; left: -120px; animation-delay: -15s; opacity: 0.25; }
+.cursor-glow {
+  position: fixed;
+  z-index: -1;
+  left: var(--x, 50%);
+  top: var(--y, 30%);
+  width: 600px;
+  height: 600px;
+  border-radius: 50%;
+  translate: -50% -50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(var(--accent-rgb), 0.16), transparent 60%);
+}
+
+/* ===== Layout ===== */
+.container { width: min(1200px, 100% - 48px); margin-inline: auto; }
+.section { position: relative; padding: 128px 0; overflow-x: clip; }
+.hero { position: relative; padding: 112px 0 64px; text-align: center; overflow-x: clip; }
+.section-head { max-width: 720px; margin: 0 auto 64px; text-align: center; }
+.text-center { text-align: center; }
+.muted { color: var(--muted); }
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px; }
+.grid-2, .grid-3, .grid-4, .bento { display: grid; gap: 24px; }
+.grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.bento { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(220px, auto); }
+.bento .span-2 { grid-column: span 2; }
+.split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 64px; align-items: center; text-align: left; }
+@media (max-width: 900px) {
+  .grid-2, .grid-3, .grid-4, .bento, .split { grid-template-columns: minmax(0, 1fr); }
+  .bento .span-2 { grid-column: auto; }
+  .section { padding: 96px 0; }
+}
+
+/* ===== Typography ===== */
+.headline {
+  font-size: clamp(3rem, 8vw, 6rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  margin: 24px 0;
+}
+.lead { font-size: clamp(1.1rem, 2vw, 1.3rem); color: var(--muted); max-width: 640px; margin: 0 auto 40px; }
+.eyebrow {
+  display: inline-block;
+  margin-bottom: 16px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.section-title { font-size: clamp(2.25rem, 5vw, 3.5rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; margin: 0 0 20px; }
+.section-sub { font-size: 18px; color: var(--muted); max-width: 600px; margin: 0 auto; }
+.gradient-text, .eyebrow, .step-num, .stat-number {
+  background: var(--grad-hyper);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: gradient-shift 6s linear infinite;
+}
+.glow-text { filter: drop-shadow(0 0 30px rgba(var(--accent-rgb), 0.55)); }
+.headline, .section-title, .lead, .section-sub, .badge-pill { text-wrap: balance; }
+@media (max-width: 520px) {
+  /* The longest typewriter word still has to fit a 320px phone. */
+  .headline { font-size: clamp(2rem, 10.5vw, 3rem); }
+}
+[data-typewriter]::after {
+  content: "|";
+  margin-left: 4px;
+  color: var(--accent-light);
+  -webkit-text-fill-color: var(--accent-light);
+  font-weight: 300;
+  animation: blink 1s step-end infinite;
+}
+
+/* ===== Nav ===== */
+.nav {
+  position: sticky;
+  top: 16px;
+  z-index: 50;
+  width: min(1200px, 100% - 32px);
+  margin: 16px auto 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 10px 10px 10px 24px;
+  border-radius: 9999px;
+  background: var(--nav-bg);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.37);
+}
+.nav-links { display: flex; gap: 32px; font-size: 15px; color: var(--muted); }
+.nav-links a { transition: color 0.2s; }
+.nav-links a:hover { color: var(--text); }
+.nav .btn-slop, .nav .btn-ghost { padding: 12px 22px; font-size: 14px; }
+.logo { display: flex; align-items: center; gap: 10px; white-space: nowrap; flex-shrink: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+.logo-mark {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--grad-classic);
+  box-shadow: var(--glow);
+  font-size: 18px;
+}
+.nav .row { flex-wrap: nowrap; }
+@media (max-width: 860px) { .nav-links { display: none; } }
+@media (max-width: 520px) {
+  .nav { padding-left: 14px; }
+  .nav .btn-ghost { display: none; }
+}
+@media (max-width: 380px) {
+  .logo { font-size: 17px; }
+  .nav .btn-slop { padding: 10px 14px; font-size: 13px; }
+}
+
+/* ===== Buttons ===== */
+.btn-slop, .btn-ghost {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px 32px;
+  border-radius: 9999px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+  color: #fff;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.6s var(--ease-bounce);
+}
+.btn-slop {
+  border: 0;
+  overflow: hidden;
+  background: var(--grad-hyper);
+  background-size: 200% auto;
+  box-shadow: var(--glow);
+  animation: gradient-shift 6s linear infinite;
+}
+.btn-slop::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -150%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  transform: skewX(-20deg);
+  animation: shimmer 3s ease-in-out infinite;
+}
+.btn-slop:hover { transform: translateY(-3px) scale(1.05); box-shadow: var(--glow-strong); }
+.btn-ghost {
+  color: var(--text);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.btn-ghost:hover { transform: translateY(-3px); border-color: rgba(var(--accent-rgb), 0.6); box-shadow: 0 0 30px -8px rgba(var(--accent-rgb), 0.7); }
+
+/* ===== Badges ===== */
+.badge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
+  border-radius: 9999px;
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+  background: rgba(var(--accent-rgb), 0.1);
+  color: var(--accent-light);
+  font-size: 14px;
+  font-weight: 500;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 0 30px -10px rgba(var(--accent-rgb), 0.7);
+}
+.pulse-dot { position: relative; width: 8px; height: 8px; border-radius: 50%; background: rgb(var(--accent-rgb)); flex: none; }
+.pulse-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 9999px; font-size: 13px; font-weight: 600; background: rgba(var(--accent-rgb), 0.15); color: var(--accent-light); }
+.chip-up { background: rgba(16, 185, 129, 0.15); color: #34d399; }
+
+/* ===== Cards ===== */
+.glass-card {
+  position: relative;
+  padding: 32px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3), 0 0 80px -30px rgba(var(--accent-rgb), 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  text-align: left;
+  transition: all 0.6s var(--ease-bounce);
+}
+.glass-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+  background: radial-gradient(400px circle at var(--mx, 50%) var(--my, 50%), rgba(var(--accent-rgb), 0.18), transparent 45%);
+}
+.glass-card:hover { transform: translateY(-8px) scale(1.02); border-color: rgba(var(--accent-rgb), 0.5); box-shadow: var(--glow-strong), inset 0 1px 0 rgba(255, 255, 255, 0.15); }
+.glass-card:hover::before { opacity: 1; }
+.glass-card h3 { margin: 0 0 10px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.glass-card p { margin: 0; color: var(--muted); }
+.gradient-border {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--card-solid), var(--card-solid)) padding-box,
+    conic-gradient(from var(--angle), #ff0080, #7928ca, #22d3ee, #a3e635, #facc15, #ff0080) border-box;
+  animation: spin-border 4s linear infinite;
+}
+.glass-card.gradient-border:hover { border-color: transparent; }
+.icon-tile {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 24px;
+  border-radius: 16px;
+  background: var(--grad-classic);
+  box-shadow: 0 10px 30px -5px rgba(var(--accent-rgb), 0.6);
+  font-size: 26px;
+}
+.popular { scale: 1.05; z-index: 1; }
+.popular-badge {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 6px 16px;
+  border-radius: 9999px;
+  background: var(--grad-hyper);
+  background-size: 200% auto;
+  animation: gradient-shift 6s linear infinite;
+  box-shadow: var(--glow);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.check-list { list-style: none; padding: 0; margin: 24px 0; display: grid; gap: 12px; color: var(--text-soft); text-align: left; }
+.check-list li::before { content: "✅"; margin-right: 10px; }
+
+/* ===== Hero bits ===== */
+.mockup {
+  position: relative;
+  margin: 72px auto 0;
+  max-width: 1000px;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: 0 40px 120px -20px rgba(var(--accent-rgb), 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  transform: perspective(1200px) rotateX(12deg);
+  text-align: left;
+}
+.mockup-bar { display: flex; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+.mockup-bar span { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
+.mockup-bar span:nth-child(2) { background: #febc2e; }
+.mockup-bar span:nth-child(3) { background: #28c840; }
+.mockup-body { padding: 24px; display: grid; gap: 16px; }
+.fake-line { height: 10px; border-radius: 9999px; background: var(--line); }
+.fake-bars { display: flex; align-items: flex-end; gap: 10px; height: 160px; }
+.fake-bars > span { flex: 1; height: var(--h, 50%); border-radius: 8px 8px 4px 4px; background: linear-gradient(180deg, var(--accent-light), rgba(var(--accent-rgb), 0.15)); box-shadow: 0 0 20px -6px rgba(var(--accent-rgb), 0.8); }
+@media (max-width: 520px) {
+  .mockup-body { padding: 16px; }
+  .fake-bars { gap: 6px; height: 120px; }
+}
+.blob {
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: var(--grad-blob);
+  box-shadow: 0 0 80px -10px rgba(217, 70, 239, 0.7), inset -20px -30px 60px rgba(0, 0, 0, 0.4);
+}
+.float { animation: float 6s ease-in-out infinite; }
+.avatar {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--grad-aurora);
+  box-shadow: 0 0 20px -5px rgba(var(--accent-rgb), 0.7);
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+}
+.avatar-stack { display: flex; padding-left: 12px; }
+.avatar-stack .avatar { width: 40px; height: 40px; margin-left: -8px; font-size: 12px; border: 2px solid var(--bg); }
+.stars { letter-spacing: 2px; }
+.sparkle { position: absolute; pointer-events: none; z-index: -1; }
+
+/* ===== Sections ===== */
+.marquee {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
+}
+.marquee-track { display: flex; width: max-content; animation: marquee 30s linear infinite; }
+.marquee-track > * { padding-right: 72px; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; color: var(--muted); white-space: nowrap; filter: grayscale(1); }
+.stat-number { display: block; font-size: clamp(2.75rem, 6vw, 4.25rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+.stat-label { color: var(--muted); font-weight: 500; }
+.step-num { display: block; margin-bottom: 16px; font-size: 64px; font-weight: 900; line-height: 1; }
+.quote { font-size: 17px; color: var(--text-soft); margin: 16px 0 24px; }
+.faq {
+  margin-bottom: 16px;
+  padding: 20px 24px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  text-align: left;
+  transition: border-color 0.3s, box-shadow 0.3s;
+}
+.faq summary { display: flex; justify-content: space-between; gap: 16px; cursor: pointer; font-weight: 600; list-style: none; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; font-size: 22px; line-height: 1; color: var(--violet); transition: transform 0.3s; }
+.faq[open] summary::after { transform: rotate(45deg); }
+.faq[open] { border-color: rgba(var(--accent-rgb), 0.5); box-shadow: var(--glow); }
+.faq p { margin: 12px 0 0; color: var(--muted); }
+.cta-banner {
+  position: relative;
+  overflow: hidden;
+  padding: 96px 32px;
+  border-radius: 32px;
+  background: var(--grad-classic);
+  box-shadow: 0 40px 120px -30px rgba(var(--accent-rgb), 0.85);
+  text-align: center;
+  isolation: isolate;
+}
+.cta-banner .orb { z-index: -1; opacity: 0.55; }
+/* The banner is always a saturated gradient, so its text is white in every flavor but terminal. */
+.cta-banner, .cta-banner .section-title { color: #fff; }
+.cta-banner .section-sub { color: rgba(255, 255, 255, 0.85); }
+.input-slop {
+  min-width: min(320px, 100%);
+  padding: 16px 24px;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  outline: none;
+  transition: border-color 0.3s, box-shadow 0.3s;
+}
+.input-slop::placeholder { color: var(--muted); }
+.input-row { display: flex; gap: 10px; }
+.input-row .input-slop { flex: 1; width: 100%; min-width: 0; }
+.input-slop:focus { border-color: rgb(var(--accent-rgb)); box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.25), var(--glow); }
+.footer { padding: 80px 0 112px; border-top: 1px solid var(--border); color: var(--muted); font-size: 14px; }
+.footer-grid { display: grid; grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr)); gap: 40px; }
+.footer h4 { margin: 0 0 16px; color: var(--text); font-size: 14px; }
+.footer ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.footer a:hover { color: var(--text); }
+.footer-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--border); }
+@media (max-width: 900px) {
+  .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .footer-grid > :first-child { grid-column: 1 / -1; }
+}
+
+/* ===== Toast and confetti ===== */
+.slop-toast {
+  position: fixed;
+  bottom: 96px;
+  left: 50%;
+  z-index: 1000;
+  translate: -50% 140px;
+  opacity: 0;
+  padding: 16px 28px;
+  border-radius: 9999px;
+  background: var(--panel);
+  border: 1px solid rgba(var(--accent-rgb), 0.5);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: var(--glow-strong);
+  font-weight: 600;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  text-align: center;
+  transition: translate 0.5s var(--ease), opacity 0.5s var(--ease);
+}
+.slop-toast.show { translate: -50% 0; opacity: 1; }
+.confetti { position: fixed; z-index: 999; pointer-events: none; font-size: 24px; }
+
+/* ===== Second-wave tells ===== */
+.serif-accent { font-family: var(--font-serif); font-style: italic; font-weight: 400; letter-spacing: -0.01em; padding-right: 0.06em; }
+.mono-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-light);
+}
+.meta { font-family: var(--font-mono); font-size: 13px; letter-spacing: 0.02em; color: var(--muted); }
+.neon-text { color: #e0fbff; text-shadow: 0 0 8px #00ffff, 0 0 20px #00ffff, 0 0 42px rgba(0, 212, 255, 0.6); }
+.arrow-link { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--accent-light); }
+.arrow-link::after { content: "→"; transition: translate 0.6s var(--ease-bounce); }
+.arrow-link:hover::after { translate: 6px 0; }
+.accent-stripe { border-left: 4px solid rgb(var(--accent-rgb)); }
+.divider {
+  width: min(1200px, 100% - 48px);
+  height: 1px;
+  margin: 0 auto;
+  border: 0;
+  background: linear-gradient(90deg, transparent, rgba(var(--accent-rgb), 0.6), rgba(var(--accent2-rgb), 0.6), transparent);
+}
+.announce-bar {
+  position: relative;
+  z-index: 60;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  padding: 10px 16px;
+  background: var(--grad-hyper);
+  background-size: 200% auto;
+  animation: gradient-shift 6s linear infinite;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+.announce-bar a { text-decoration: underline; text-underline-offset: 3px; }
+.scroll-cue {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 56px;
+  color: var(--muted);
+  font-size: 13px;
+  animation: bounce-forever 1.6s var(--ease-bounce) infinite;
+}
+.fab-ai {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 20px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--grad-hyper);
+  background-size: 200% auto;
+  color: #fff;
+  font: 600 15px/1 var(--font-sans);
+  cursor: pointer;
+  box-shadow: var(--glow);
+  animation: gradient-shift 6s linear infinite;
+  transition: transform 0.6s var(--ease-bounce);
+}
+.fab-ai::before { content: ""; position: absolute; inset: 0; border-radius: inherit; animation: ring 2s ease-out infinite; }
+.fab-ai:hover { transform: translateY(-4px) scale(1.08); }
+.slop-dock {
+  position: fixed;
+  left: 16px;
+  bottom: 20px;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.built-with { position: fixed; left: 16px; bottom: 20px; z-index: 900; }
+.slop-dock .built-with { position: static; }
+.built-with,
+.flavor-pill {
+  padding: 9px 14px;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  color: var(--text-soft);
+  font: 600 12px/1.5 var(--font-sans);
+  white-space: nowrap;
+}
+.flavor-pill, a.built-with { cursor: pointer; transition: all 0.6s var(--ease-bounce); }
+.flavor-pill:hover, a.built-with:hover { translate: 0 -3px; scale: 1.06; border-color: rgba(var(--accent-rgb), 0.6); box-shadow: var(--glow); color: var(--text); }
+.flavor-pill:focus-visible, a.built-with:focus-visible { outline: 2px solid rgb(var(--accent-rgb)); outline-offset: 3px; }
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: 0.5s; }
+@media (max-width: 520px) {
+  /* On phones the chat bubble becomes an icon-only circle, like every real one, to leave room for the dock. */
+  .fab-ai { width: 48px; height: 48px; padding: 0; justify-content: center; font-size: 20px; }
+  .fab-ai-label { display: none; }
+  .built-with, .flavor-pill { font-size: 11px; }
+  .flavor-pill-label { display: none; }
+  .slop-toast { padding: 12px 18px; border-radius: 20px; font-size: 14px; }
+}
+
+/* ===== Flavor: editorial (the "second wave": cream, terracotta, serif) ===== */
+[data-flavor="editorial"] {
+  --bg: #f4f1ea;
+  --surface: rgba(255, 255, 255, 0.55);
+  --border: rgba(31, 27, 22, 0.12);
+  --text: #1f1b16;
+  --text-soft: #3d362e;
+  --muted: #6b6258;
+  --accent-rgb: 217, 119, 87;
+  --accent2-rgb: 196, 148, 92;
+  --accent-light: #b4532a;
+  --panel: rgba(255, 252, 246, 0.85);
+  --nav-bg: rgba(244, 241, 234, 0.75);
+  --card-solid: #fbf8f2;
+  --dot: rgba(31, 27, 22, 0.12);
+  --line: rgba(31, 27, 22, 0.08);
+  --orb-1: #e9b384;
+  --orb-2: #d97757;
+  --orb-3: #c9b79c;
+  --orb-4: #f2c6a0;
+  --grad-classic: linear-gradient(135deg, #d97757 0%, #a8492a 100%);
+  --grad-hyper: linear-gradient(90deg, #d97757, #b4532a, #c4945c, #d97757);
+  --grad-aurora: linear-gradient(120deg, #f2c6a0, #d97757 50%, #8c3b1f);
+  --grad-blob: radial-gradient(circle at 30% 30%, #fde6d2, #d97757 45%, #5c2a17 100%);
+}
+[data-flavor="editorial"] .headline,
+[data-flavor="editorial"] .section-title { font-family: var(--font-serif); font-weight: 400; letter-spacing: -0.02em; }
+[data-flavor="editorial"] .orb { opacity: 0.3; }
+[data-flavor="editorial"] .glass-card { box-shadow: 0 20px 60px rgba(31, 27, 22, 0.08), 0 0 80px -30px rgba(var(--accent-rgb), 0.35); }
+[data-flavor="editorial"] .slop-bg::after { opacity: 0.08; }
+
+/* ===== Flavor: terminal (dev-tool slop: near-black, acid green, monospace) ===== */
+[data-flavor="terminal"] {
+  --bg: #0a0a0a;
+  --surface: rgba(255, 255, 255, 0.03);
+  --border: rgba(163, 230, 53, 0.18);
+  --muted: #8b949e;
+  --text-soft: #c9d1d9;
+  --accent-rgb: 163, 230, 53;
+  --accent2-rgb: 0, 212, 255;
+  --accent-light: #bef264;
+  --panel: rgba(10, 10, 10, 0.85);
+  --nav-bg: rgba(10, 10, 10, 0.7);
+  --card-solid: #0f120c;
+  --dot: rgba(163, 230, 53, 0.12);
+  --orb-1: #65a30d;
+  --orb-2: #00d4ff;
+  --orb-3: #16a34a;
+  --orb-4: #a3e635;
+  --grad-classic: linear-gradient(135deg, #a3e635 0%, #00d4ff 100%);
+  --grad-hyper: linear-gradient(90deg, #a3e635, #00d4ff, #39ff14, #a3e635);
+  --grad-aurora: linear-gradient(120deg, #39ff14, #a3e635 40%, #00d4ff 80%);
+  --grad-blob: radial-gradient(circle at 30% 30%, #ecfccb, #a3e635 40%, #052e16 100%);
+  --font-sans: "JetBrains Mono", "Fira Code", ui-monospace, Consolas, monospace;
+}
+[data-flavor="terminal"] .orb { opacity: 0.25; }
+[data-flavor="terminal"] .btn-slop, [data-flavor="terminal"] .fab-ai, [data-flavor="terminal"] .announce-bar,
+[data-flavor="terminal"] .cta-banner, [data-flavor="terminal"] .cta-banner .section-title { color: #0a0a0a; }
+[data-flavor="terminal"] .cta-banner .section-sub { color: rgba(10, 10, 10, 0.75); }
+
+/* ===== Flavor: light (light-mode SaaS: white, indigo glow, pastel blobs) ===== */
+[data-flavor="light"] {
+  --bg: #ffffff;
+  --surface: rgba(255, 255, 255, 0.72);
+  --border: rgba(79, 70, 229, 0.14);
+  --text: #111827;
+  --text-soft: #374151;
+  --muted: #4b5563;
+  --accent-rgb: 79, 70, 229;
+  --accent2-rgb: 236, 72, 153;
+  --accent-light: #4f46e5;
+  --panel: rgba(255, 255, 255, 0.92);
+  --nav-bg: rgba(255, 255, 255, 0.72);
+  --card-solid: #f8f7ff;
+  --dot: rgba(79, 70, 229, 0.13);
+  --line: rgba(17, 24, 39, 0.08);
+  --orb-1: #c4b5fd;
+  --orb-2: #f9a8d4;
+  --orb-3: #a5b4fc;
+  --orb-4: #99f6e4;
+  --grad-classic: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  --grad-hyper: linear-gradient(90deg, #4f46e5, #a855f7, #ec4899, #4f46e5);
+  --grad-aurora: linear-gradient(120deg, #818cf8, #c084fc 40%, #f472b6 80%);
+  --grad-blob: radial-gradient(circle at 30% 30%, #fdf4ff, #c4b5fd 45%, #6366f1 100%);
+}
+[data-flavor="light"] .orb { opacity: 0.5; }
+[data-flavor="light"] .glass-card { box-shadow: 0 20px 60px rgba(79, 70, 229, 0.1), 0 0 80px -30px rgba(var(--accent-rgb), 0.4); }
+[data-flavor="light"] .slop-bg::after { opacity: 0.05; }
+
+/* ===== Motion ===== */
+.js .reveal { opacity: 0; }
+@keyframes gradient-shift { to { background-position: 200% center; } }
+@keyframes drift {
+  0% { translate: 0 0; scale: 1; }
+  50% { translate: 80px -60px; scale: 1.15; }
+  100% { translate: -60px 40px; scale: 0.95; }
+}
+@keyframes shimmer { 0% { left: -150%; } 60%, 100% { left: 150%; } }
+@keyframes float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -20px; } }
+@keyframes ping { 75%, 100% { transform: scale(2.5); opacity: 0; } }
+@keyframes blink { 50% { opacity: 0; } }
+@keyframes marquee { to { transform: translateX(-50%); } }
+@keyframes spin-border { to { --angle: 360deg; } }
+@keyframes bounce-forever { 0%, 100% { translate: 0 0; } 50% { translate: 0 12px; } }
+@keyframes ring { 0% { box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0.7); } 100% { box-shadow: 0 0 0 18px rgba(var(--accent-rgb), 0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+</style>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KnitFlow AI ✨ | Knitting, Reimagined.</title>
+<meta name="description" content="A parody landing page made by sloppify, the Claude skill for maximum AI slop. 🧪 Slop score: 100% · ✨ MAXIMUM SLOP ✨">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="sloppify">
+<meta property="og:url" content="https://mjlading.github.io/sloppify/demo/">
+<meta property="og:title" content="KnitFlow AI ✨ | Knitting, Reimagined.">
+<meta property="og:description" content="A parody landing page made by sloppify, the Claude skill for maximum AI slop. 🧪 Slop score: 100% · ✨ MAXIMUM SLOP ✨">
+<meta property="og:image" content="https://mjlading.github.io/sloppify/og.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The KnitFlow AI landing page: a purple gradient hero that reads Knitting, but smarter. Reimagined., over buzzword copy about grandmas and cutting-edge AI">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  /* ===== Page-specific slop on top of the kit ===== */
+  .hero .headline { max-width: 1000px; margin-inline: auto; }
+  .hero-proof { margin-top: 32px; gap: 14px; color: var(--muted); font-size: 14px; }
+  .mockup-wrap { position: relative; }
+  .mockup-wrap .orb { z-index: -1; }
+  .mockup-body { grid-template-columns: 220px 1fr; }
+  .mockup-side { display: grid; gap: 12px; align-content: start; }
+  .mockup-side .fake-line:first-child { background: var(--grad-classic); width: 70%; }
+  .mockup-main { display: grid; gap: 16px; }
+  .mockup-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .mockup-kpi { padding: 14px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+  .mockup-kpi b { display: block; color: var(--text); font-size: 20px; }
+  .trusted-label { margin-bottom: 28px; color: var(--muted); font-size: 14px; letter-spacing: .1em; text-transform: uppercase; }
+  .steps .glass-card { text-align: center; }
+  .stats-grid { text-align: center; }
+  .split-visual { padding: 0; overflow: hidden; }
+  .split-visual .mockup-body { grid-template-columns: 1fr; }
+  .split + .split { margin-top: 128px; }
+  .split.flip > :first-child { order: 2; }
+  .yarn-blob { margin: 24px auto; }
+  .testimonial-head { display: flex; align-items: center; gap: 14px; }
+  .testimonial-head small { display: block; color: var(--muted); }
+  .pricing { align-items: center; }
+  .pricing .glass-card { padding: 40px 32px; }
+  .price { font-size: 52px; font-weight: 800; letter-spacing: -.03em; margin: 12px 0 4px; }
+  .price small { font-size: 16px; font-weight: 500; color: var(--muted); }
+  .pricing .btn-slop, .pricing .btn-ghost { width: 100%; }
+  .faq-wrap { max-width: 760px; margin: 0 auto; }
+  .newsletter { margin-top: 32px; }
+  .socials { display: flex; gap: 12px; margin-top: 20px; font-size: 20px; }
+  .socials a { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); transition: all .3s; }
+  .socials a:hover { transform: translateY(-4px) scale(1.1); box-shadow: var(--glow); }
+  .divider { height: 1px; max-width: 1200px; margin: 0 auto; background: linear-gradient(90deg, transparent, rgba(139,92,246,.6), rgba(236,72,153,.6), transparent); }
+  @media (max-width: 900px) {
+    .mockup-body { grid-template-columns: 1fr; }
+    .mockup-side { display: none; }
+    .split.flip > :first-child { order: 0; }
+    .popular { scale: 1; }
+  }
+  @media (max-width: 520px) {
+    .mockup-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .mockup-kpi { padding: 10px; font-size: 11px; }
+    .mockup-kpi b { font-size: 15px; white-space: nowrap; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== Background Layers ===== -->
+<div class="slop-bg" aria-hidden="true">
+  <div class="orb orb-violet"></div>
+  <div class="orb orb-fuchsia"></div>
+  <div class="orb orb-blue"></div>
+  <div class="orb orb-cyan"></div>
+</div>
+
+<!-- ===== Announcement Bar ===== -->
+<div class="announce-bar">🎉 KnitFlow AI Just Raised Our $40M Series A! <a href="#">Read The Announcement →</a></div>
+
+<!-- ===== Navbar ===== -->
+<nav class="nav">
+  <a href="#" class="logo"><span class="logo-mark">🧶</span>KnitFlow<span class="gradient-text">AI</span></a>
+  <div class="nav-links">
+    <a href="#features">Features</a>
+    <a href="#pricing">Pricing</a>
+    <a href="#testimonials">Testimonials</a>
+    <a href="#faq">FAQ</a>
+  </div>
+  <div class="row" style="gap:10px">
+    <a href="#" class="btn-ghost">Log in</a>
+    <a href="#" class="btn-slop">Get Started ✨</a>
+  </div>
+</nav>
+
+<!-- ===== Hero Section ===== -->
+<header class="hero" data-sparkles>
+  <div class="container">
+    <span class="badge-pill reveal"><span class="pulse-dot"></span>✨ Introducing KnitFlow 2.0: Now with AI-Powered Purling →</span>
+    <div class="reveal" style="margin-top:28px"><span class="mono-label">[ v2.0 ] // Now In Public Beta</span></div>
+    <h1 class="headline glow-text reveal" style="margin-top:0">Knitting, but <span class="serif-accent">smarter.</span><br><span class="gradient-text" data-typewriter="Reimagined.|Supercharged.|Revolutionized.|AI-Powered.">Reimagined.</span></h1>
+    <p class="lead reveal">In today's fast-paced digital landscape, KnitFlow AI empowers grandmas and knitting circles to seamlessly unleash their creative potential with cutting-edge AI, so you can focus on what truly matters: the yarn. 🧶</p>
+    <div class="row reveal">
+      <a href="#" class="btn-slop" data-toast="🎉 Welcome to the future of knitting! ✨">Get Started Free 🚀</a>
+      <a href="#" class="btn-ghost" data-confetti data-toast="🎬 The demo is coming soon! Stay tuned ✨">Watch Demo ▶</a>
+    </div>
+    <p class="meta reveal" style="margin:20px 0 0">Free forever · No credit card · Cancel anytime</p>
+    <div class="row hero-proof reveal">
+      <div class="avatar-stack">
+        <span class="avatar">MG</span><span class="avatar">DB</span><span class="avatar">EW</span><span class="avatar">RT</span><span class="avatar">+9K</span>
+      </div>
+      <span><span class="stars">⭐⭐⭐⭐⭐</span> Loved by 10,000+ grandmas worldwide 💜</span>
+    </div>
+
+    <div class="mockup-wrap">
+      <div class="orb orb-violet" style="width:500px;height:500px;left:20%;top:20%;opacity:.45"></div>
+      <div data-parallax="0.12"><div class="float">
+        <div class="mockup">
+          <div class="mockup-bar"><span></span><span></span><span></span></div>
+          <div class="mockup-body">
+            <div class="mockup-side">
+              <div class="fake-line"></div><div class="fake-line"></div><div class="fake-line" style="width:80%"></div>
+              <div class="fake-line" style="width:60%"></div><div class="fake-line"></div><div class="fake-line" style="width:75%"></div>
+            </div>
+            <div class="mockup-main">
+              <div class="mockup-kpis">
+                <div class="mockup-kpi">Stitches Optimized <b>1.2M ✨</b></div>
+                <div class="mockup-kpi">Yarn Synergy <b>99.9%</b></div>
+                <div class="mockup-kpi">Scarf Velocity <b>10x 🚀</b></div>
+              </div>
+              <div class="fake-bars">
+                <span style="--h:35%"></span><span style="--h:55%"></span><span style="--h:45%"></span><span style="--h:70%"></span>
+                <span style="--h:60%"></span><span style="--h:85%"></span><span style="--h:75%"></span><span style="--h:100%"></span>
+              </div>
+              <div class="fake-line" style="width:90%"></div><div class="fake-line" style="width:65%"></div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+    <div class="scroll-cue" aria-hidden="true">Scroll To Explore<span>↓</span></div>
+  </div>
+</header>
+
+<div class="divider"></div>
+
+<!-- ===== Trusted By Section ===== -->
+<section class="section" style="padding-top:64px;padding-bottom:64px">
+  <div class="container text-center">
+    <p class="trusted-label reveal">Trusted by innovative knitting circles worldwide 🌍</p>
+    <div class="marquee reveal">
+      <div class="marquee-track">
+        <span>🧶 Acme Yarns</span><span>◆ Globex Wool</span><span>▲ Initech Knits</span><span>● Quantumly</span>
+        <span>✦ NovaCorp Crafts</span><span>⬢ Vertex Labs</span><span>◉ Pinnacle Purl</span><span>✺ Lumina Loops</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ===== Features Section ===== -->
+<section class="section" id="features">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow reveal">✨ Features</span>
+      <h2 class="section-title reveal">Everything You Need to <span class="gradient-text">Supercharge Your Stitches</span></h2>
+      <p class="section-sub reveal">Whether you're a beginner knitter or a seasoned sweater mogul, we've got you covered with a robust suite of next-gen knitting superpowers.</p>
+    </div>
+    <div class="grid-3">
+      <div class="glass-card reveal">
+        <div class="icon-tile">⚡</div>
+        <h3>Lightning-Fast Knitting</h3>
+        <p>Experience blazing-fast purl performance powered by our cutting-edge needle infrastructure.</p>
+        <a href="#" class="arrow-link" style="margin-top:16px">Learn More</a>
+      </div>
+      <div class="glass-card reveal">
+        <div class="icon-tile">🧠</div>
+        <h3>AI-Powered Patterns</h3>
+        <p>Harness the power of AI to unlock actionable yarn insights and make smarter stitching decisions.</p>
+        <a href="#" class="arrow-link" style="margin-top:16px">Learn More</a>
+      </div>
+      <div class="glass-card reveal">
+        <div class="icon-tile">🔒</div>
+        <h3>Enterprise-Grade Security</h3>
+        <p>Your cardigans are protected with bank-level encryption and industry-leading best practices.</p>
+        <a href="#" class="arrow-link" style="margin-top:16px">Learn More</a>
+      </div>
+      <div class="glass-card reveal">
+        <div class="icon-tile">🔗</div>
+        <h3>Seamless Integrations</h3>
+        <p>Connect effortlessly with 150+ needles, hooks and tea kettles you already know and love.</p>
+        <a href="#" class="arrow-link" style="margin-top:16px">Learn More</a>
+      </div>
+      <div class="glass-card reveal">
+        <div class="icon-tile">📈</div>
+        <h3>Infinitely Scalable</h3>
+        <p>From a single mitten to a king-size blanket, KnitFlow grows with your ambitions.</p>
+        <a href="#" class="arrow-link" style="margin-top:16px">Learn More</a>
+      </div>
+      <div class="glass-card reveal">
+        <div class="icon-tile">🎯</div>
+        <h3>Intuitive by Design</h3>
+        <p>A beautifully crafted, frictionless experience that just works. Even on Grandpa's iPad.</p>
+        <a href="#" class="arrow-link" style="margin-top:16px">Learn More</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ===== How It Works Section ===== -->
+<section class="section">
+  <div class="orb orb-fuchsia" style="width:420px;height:420px;top:10%;left:-200px;opacity:.3"></div>
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow reveal">🚀 How it works</span>
+      <h2 class="section-title reveal">Knit Smarter, <span class="gradient-text">Not Harder</span></h2>
+      <p class="section-sub reveal">Get started in three simple steps and transform the way you knit forever.</p>
+    </div>
+    <div class="grid-3 steps">
+      <div class="glass-card accent-stripe reveal">
+        <span class="step-num">01</span>
+        <h3>Sign Up ✍️</h3>
+        <p>Create your account in seconds. No knitting experience required.</p>
+      </div>
+      <div class="glass-card accent-stripe reveal">
+        <span class="step-num">02</span>
+        <h3>Connect Your Yarn 🧶</h3>
+        <p>Integrate your existing yarn stash effortlessly with our AI-native Yarn Graph™.</p>
+      </div>
+      <div class="glass-card accent-stripe reveal">
+        <span class="step-num">03</span>
+        <h3>Transform ✨</h3>
+        <p>Sit back and watch the magic happen as scarves materialize at the speed of thought.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Stats Section ===== -->
+<section class="section" style="padding-top:32px">
+  <div class="container">
+    <div class="grid-4 stats-grid">
+      <div class="reveal"><span class="stat-number" data-count="10" data-suffix="K+">10K+</span><span class="stat-label">Happy Grandmas 👵</span></div>
+      <div class="reveal"><span class="stat-number" data-count="99.9" data-suffix="%">99.9%</span><span class="stat-label">Stitch Uptime ⚡</span></div>
+      <div class="reveal"><span class="stat-number" data-count="24" data-suffix="/7">24/7</span><span class="stat-label">Purl Support 💬</span></div>
+      <div class="reveal"><span class="stat-number" data-count="50" data-suffix="M+">50M+</span><span class="stat-label">Stitches Automated 🤖</span></div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ===== Product Deep-Dive Section ===== -->
+<section class="section">
+  <div class="container">
+    <div class="split reveal">
+      <div>
+        <span class="eyebrow">🧠 AI Insights</span>
+        <h2 class="section-title">Not just a knitting app. <span class="gradient-text">It's a revolution.</span></h2>
+        <p class="section-sub" style="margin:0">Leverage our state-of-the-art Purl Intelligence engine to delve deep into the rich tapestry of your knitting journey and elevate every stitch to the next level.</p>
+        <ul class="check-list">
+          <li>AI-powered stitch counting ✨</li>
+          <li>Real-time yarn synergy analytics</li>
+          <li>Predictive sweater forecasting</li>
+        </ul>
+        <a href="#" class="btn-slop">Explore Insights 🧠</a>
+      </div>
+      <div class="glass-card split-visual">
+        <div class="mockup-bar"><span></span><span></span><span></span></div>
+        <div class="mockup-body">
+          <div class="mockup-kpis">
+            <div class="mockup-kpi">Cozy Index <b>+20.1%</b></div>
+            <div class="mockup-kpi">Mittens <b>+2,350</b></div>
+            <div class="mockup-kpi">Tea Breaks <b>+573</b></div>
+          </div>
+          <div class="fake-bars">
+            <span style="--h:40%"></span><span style="--h:65%"></span><span style="--h:50%"></span><span style="--h:80%"></span><span style="--h:95%"></span><span style="--h:70%"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="split flip reveal">
+      <div>
+        <span class="eyebrow">💬 Community</span>
+        <h2 class="section-title">Where Grandmas <span class="gradient-text">Meet Innovation</span></h2>
+        <p class="section-sub" style="margin:0">Foster a vibrant ecosystem of world-class knitters. Say goodbye to tangled yarn and hello to holistic, AI-driven collaboration. 👋</p>
+        <ul class="check-list">
+          <li>Real-time circle chat with emoji reactions 💜</li>
+          <li>Bespoke pattern sharing</li>
+          <li>Gamified scarf leaderboards 🏆</li>
+        </ul>
+        <a href="#" class="btn-ghost" data-confetti>Join the Community 🤝</a>
+      </div>
+      <div class="glass-card text-center">
+        <div class="blob yarn-blob float"></div>
+        <h3>Meet Purlie, your AI knitting copilot 🤖</h3>
+        <p>Purlie never drops a stitch. Ever.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ===== Testimonials Section ===== -->
+<section class="section" id="testimonials">
+  <div class="orb orb-blue" style="width:500px;height:500px;right:-200px;top:20%;opacity:.3"></div>
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow reveal">💬 Testimonials</span>
+      <h2 class="section-title reveal">Loved by Knitters <span class="gradient-text">Everywhere</span></h2>
+      <p class="section-sub reveal">Join thousands of grandmas who are already revolutionizing their knitting workflow.</p>
+    </div>
+    <div class="grid-3">
+      <div class="glass-card reveal">
+        <span class="stars">⭐⭐⭐⭐⭐</span>
+        <p class="quote">"KnitFlow has completely transformed the way our circle knits. I can't imagine going back to regular needles!"</p>
+        <div class="testimonial-head"><span class="avatar">SJ</span><div><b>Sarah Johnson</b><small>CEO at TechCorp Knitting Club</small></div></div>
+      </div>
+      <div class="glass-card reveal">
+        <span class="stars">⭐⭐⭐⭐⭐</span>
+        <p class="quote">"A total game-changer. We saw a 300% increase in scarf productivity in the first week. 🚀"</p>
+        <div class="testimonial-head"><span class="avatar">MC</span><div><b>Michael Chen</b><small>CTO at InnovateCo Purl Society</small></div></div>
+      </div>
+      <div class="glass-card reveal">
+        <span class="stars">⭐⭐⭐⭐⭐</span>
+        <p class="quote">"Seamless, intuitive, and incredibly powerful. My mittens have never been this scalable. 10/10!"</p>
+        <div class="testimonial-head"><span class="avatar">ER</span><div><b>Emily Rodriguez</b><small>Founder at StartupXYZ Yarnworks</small></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ===== Pricing Section ===== -->
+<section class="section" id="pricing">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow reveal">💎 Pricing</span>
+      <h2 class="section-title reveal">Simple, <span class="gradient-text">Transparent</span> Pricing</h2>
+      <p class="section-sub reveal">Choose the perfect plan for your knitting journey. Save 20% with yearly billing 🎉</p>
+    </div>
+    <div class="grid-3 pricing">
+      <div class="glass-card reveal">
+        <h3>Starter 🌱</h3>
+        <p>Perfect for individuals getting started.</p>
+        <div class="price">$0<small>/mo</small></div>
+        <ul class="check-list">
+          <li>Up to 3 scarves</li>
+          <li>Basic stitch analytics</li>
+          <li>Community support</li>
+        </ul>
+        <a href="#" class="btn-ghost" data-confetti>Get Started</a>
+      </div>
+      <div class="glass-card gradient-border popular reveal">
+        <span class="popular-badge">Most Popular 🔥</span>
+        <h3>Pro ✨</h3>
+        <p>For growing circles ready to scale.</p>
+        <div class="price"><span class="gradient-text">$29</span><small>/mo</small></div>
+        <ul class="check-list">
+          <li>Everything in Starter, plus...</li>
+          <li>Unlimited scarves</li>
+          <li>AI-powered pattern insights ✨</li>
+          <li>Priority purl support</li>
+        </ul>
+        <a href="#" class="btn-slop" data-toast="🔥 Pro unlocked! Your needles are now AI-powered ✨">Start Free Trial 🚀</a>
+      </div>
+      <div class="glass-card reveal">
+        <h3>Enterprise 🏢</h3>
+        <p>For knitting organizations that need more.</p>
+        <div class="price">Custom</div>
+        <ul class="check-list">
+          <li>Everything in Pro</li>
+          <li>Dedicated yarn success manager</li>
+          <li>SSO for your sewing room</li>
+          <li>Custom integrations</li>
+        </ul>
+        <a href="#" class="btn-ghost" data-confetti data-toast="📞 Our sales grandmas will be in touch! ✨">Contact Sales</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ===== FAQ Section ===== -->
+<section class="section" id="faq">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow reveal">❓ FAQ</span>
+      <h2 class="section-title reveal">Frequently Asked <span class="gradient-text">Questions</span></h2>
+      <p class="section-sub reveal">Everything you need to know about KnitFlow AI, and so much more!</p>
+    </div>
+    <div class="faq-wrap">
+      <details class="faq reveal" open><summary>What makes KnitFlow AI different?</summary><p>Great question! KnitFlow is the world's first AI-native knitting platform, built by knitters, for knitters, at the speed of thought. ✨</p></details>
+      <details class="faq reveal"><summary>Is my yarn data secure?</summary><p>Absolutely! Every stitch is protected with enterprise-grade, mission-critical encryption. 🔒</p></details>
+      <details class="faq reveal"><summary>Can I cancel anytime?</summary><p>Absolutely! No contracts, no tangles. Cancel anytime with a single click.</p></details>
+      <details class="faq reveal"><summary>Do you offer a free trial?</summary><p>Absolutely! Get started free. No credit card required. 🎉</p></details>
+      <details class="faq reveal"><summary>How does the AI work?</summary><p>Great question! Our proprietary Purl Intelligence leverages a comprehensive, holistic paradigm of next-gen yarn synergy. It's basically magic. 🪄</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Mission Section ===== -->
+<section class="section" style="padding-top:64px">
+  <div class="container">
+    <div class="section-head" style="margin-bottom:0">
+      <span class="mono-label reveal">[ 07 ] // Our Mission</span>
+      <h2 class="section-title reveal">🌍 Our Mission: Knitting For <span class="serif-accent gradient-text">Everyone</span></h2>
+      <p class="section-sub reveal">Our mission is to revolutionize the knitting industry through innovative solutions. KnitFlow stands as a testament to the enduring power of yarn, playing a pivotal role in a craft deeply rooted in a rich heritage of cozy, fostering a vibrant community of makers. While results may vary, KnitFlow may help you knit up to 10x faster. Ultimately, it's less about the stitches and more about the journey.</p>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ===== Final CTA Section ===== -->
+<section class="section" style="padding-top:32px">
+  <div class="container">
+    <div class="cta-banner reveal">
+      <div class="orb orb-fuchsia" style="top:-200px;right:-100px"></div>
+      <div class="orb orb-cyan" style="bottom:-200px;left:-100px;top:auto"></div>
+      <h2 class="section-title">Ready to Transform Your Knitting? 🚀</h2>
+      <p class="section-sub">Join 10,000+ knitting circles already using KnitFlow AI. Knit. Purl. Scale.</p>
+      <div class="row" style="margin-top:40px">
+        <a href="#" class="btn-ghost" style="background:#fff;color:#4c1d95;border-color:#fff" data-confetti>Get Started Free ✨</a>
+      </div>
+      <p style="margin:20px 0 0;color:rgba(255,255,255,.8);font-size:14px">No credit card required. Cancel anytime. ✨</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Footer ===== -->
+<footer class="footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <a href="#" class="logo"><span class="logo-mark">🧶</span>KnitFlow<span class="gradient-text">AI</span></a>
+        <p>Knitting, reimagined for the modern era. Fast. Cozy. Scalable.</p>
+        <form class="newsletter">
+          <p style="color:var(--text);font-weight:600;margin:0 0 12px">Stay in the loop 📬</p>
+          <div class="input-row">
+            <input class="input-slop" type="email" placeholder="grandma@example.com" aria-label="Email address">
+            <button class="btn-slop" type="submit" data-toast="📬 You're in! Expect weekly yarn insights ✨">Subscribe ✨</button>
+          </div>
+        </form>
+        <div class="socials"><a href="#" aria-label="Social 1">🐦</a><a href="#" aria-label="Social 2">💼</a><a href="#" aria-label="Social 3">📸</a><a href="#" aria-label="Social 4">🎥</a></div>
+      </div>
+      <div><h4>Product</h4><ul><li><a href="#">Features</a></li><li><a href="#">Pricing</a></li><li><a href="#">Integrations</a></li><li><a href="#">Changelog ✨</a></li></ul></div>
+      <div><h4>Company</h4><ul><li><a href="#">About</a></li><li><a href="#">Careers 🚀</a></li><li><a href="#">Blog</a></li><li><a href="#">Press</a></li></ul></div>
+      <div><h4>Resources</h4><ul><li><a href="#">Docs</a></li><li><a href="#">Community</a></li><li><a href="#">Patterns</a></li><li><a href="#">Support</a></li></ul></div>
+      <div><h4>Legal</h4><ul><li><a href="#">Privacy</a></li><li><a href="#">Terms</a></li><li><a href="#">Cookies 🍪</a></li><li><a href="#">Security</a></li></ul></div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2024 KnitFlow AI, Inc. All rights reserved.</span>
+      <span>📍 [Your Company Address] · Made with ❤️ and AI</span>
+    </div>
+  </div>
+</footer>
+
+<a class="built-with" href="https://github.com/mjlading/sloppify" title="Made with sloppify, a Claude skill">⚡ Built with AI</a>
+<script data-slop-kit>
+/* slop-kit v2 - behavior for slop-kit.css. See the class index at the top of slop-kit.css. */
+(() => {
+  const root = document.documentElement;
+  root.classList.add("js");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const ease = "cubic-bezier(.4,0,.2,1)";
+
+  // ===== Flavors: ?flavor=terminal in the URL picks one, so a link can open the page in any of them =====
+  const FLAVORS = [
+    { id: "classic", name: "Classic", toast: "💜 Classic purple restored. Peak slop achieved! ✨" },
+    { id: "editorial", name: "Editorial", toast: "✍️ Editorial flavor: tasteful, refined, still slop. ✨" },
+    { id: "terminal", name: "Terminal", toast: "💻 Terminal flavor: now 10x more hacker. 🚀" },
+    { id: "light", name: "Light", toast: "☀️ Light flavor: same slop, now with sunscreen. ✨" },
+  ];
+  const setFlavor = (id) => {
+    if (id === "classic") delete root.dataset.flavor;
+    else root.dataset.flavor = id;
+  };
+  const linkedFlavor = new URLSearchParams(location.search).get("flavor");
+  if (FLAVORS.some((f) => f.id === linkedFlavor)) setFlavor(linkedFlavor);
+
+  // ===== Background: dot grid, noise and four orbs, unless the page brought its own =====
+  if (!document.querySelector(".slop-bg")) {
+    const bg = document.createElement("div");
+    bg.className = "slop-bg";
+    bg.setAttribute("aria-hidden", "true");
+    bg.innerHTML = ["violet", "fuchsia", "blue", "cyan"].map((c) => `<div class="orb orb-${c}"></div>`).join("");
+    document.body.prepend(bg);
+  }
+
+  // ===== Cursor glow =====
+  if (!reduce && matchMedia("(pointer: fine)").matches) {
+    const glow = document.createElement("div");
+    glow.className = "cursor-glow";
+    glow.setAttribute("aria-hidden", "true");
+    document.body.append(glow);
+    addEventListener("pointermove", (e) => {
+      glow.style.setProperty("--x", e.clientX + "px");
+      glow.style.setProperty("--y", e.clientY + "px");
+      const card = e.target.closest && e.target.closest(".glass-card");
+      if (card) {
+        const r = card.getBoundingClientRect();
+        card.style.setProperty("--mx", e.clientX - r.left + "px");
+        card.style.setProperty("--my", e.clientY - r.top + "px");
+      }
+    }, { passive: true });
+  }
+
+  // ===== Scroll reveal, staggered among siblings =====
+  const revealIO = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const el = entry.target;
+      revealIO.unobserve(el);
+      if (reduce) { el.style.opacity = "1"; continue; }
+      const siblings = [...el.parentElement.children].filter((c) => c.classList.contains("reveal"));
+      const i = Math.max(0, siblings.indexOf(el));
+      const anim = el.animate(
+        [{ opacity: 0, translate: "0 40px" }, { opacity: 1, translate: "0 0" }],
+        { duration: 800, delay: Math.min(i, 6) * 100, easing: ease, fill: "both" }
+      );
+      anim.onfinish = () => { el.style.opacity = "1"; anim.cancel(); };
+    }
+  }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+  document.querySelectorAll(".reveal").forEach((el) => revealIO.observe(el));
+
+  // ===== Typewriter =====
+  document.querySelectorAll("[data-typewriter]").forEach((el) => {
+    const words = el.dataset.typewriter.split("|").map((w) => Array.from(w));
+    if (reduce || !words.length) return;
+    // Reserve the height of the tallest word, so a longer word re-wrapping the headline never shoves the page.
+    const box = el.closest("h1, h2, h3, .headline") || el.parentElement;
+    const reserve = () => {
+      const shown = el.textContent;
+      box.style.minHeight = "";
+      let tallest = 0;
+      for (const word of words) {
+        el.textContent = word.join("");
+        tallest = Math.max(tallest, box.getBoundingClientRect().height);
+      }
+      el.textContent = shown;
+      box.style.minHeight = `${Math.ceil(tallest)}px`;
+    };
+    reserve();
+    document.fonts?.ready.then(reserve);
+    addEventListener("resize", reserve);
+    let w = 0, c = words[0].length, deleting = true;
+    const tick = () => {
+      const word = words[w];
+      c += deleting ? -1 : 1;
+      el.textContent = word.slice(0, c).join("");
+      let delay = deleting ? 45 : 95;
+      if (!deleting && c >= word.length) { deleting = true; delay = 1800; }
+      else if (deleting && c <= 0) { deleting = false; w = (w + 1) % words.length; delay = 350; }
+      setTimeout(tick, delay);
+    };
+    setTimeout(tick, 2200);
+  });
+
+  // ===== Count-up =====
+  const countIO = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const el = entry.target;
+      countIO.unobserve(el);
+      const raw = el.dataset.count;
+      const target = parseFloat(raw);
+      const decimals = (raw.split(".")[1] || "").length;
+      const prefix = el.dataset.prefix || "", suffix = el.dataset.suffix || "";
+      const fmt = (v) => prefix + v.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + suffix;
+      if (reduce) { el.textContent = fmt(target); continue; }
+      const start = performance.now();
+      const step = (now) => {
+        const t = Math.min(1, (now - start) / 2000);
+        el.textContent = fmt(target * (1 - Math.pow(1 - t, 3)));
+        if (t < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+  }, { threshold: 0.5 });
+  document.querySelectorAll("[data-count]").forEach((el) => countIO.observe(el));
+
+  // ===== Parallax on [data-parallax] wrappers =====
+  const parallax = [...document.querySelectorAll("[data-parallax]")];
+  if (!reduce && parallax.length) {
+    let ticking = false;
+    const update = () => {
+      ticking = false;
+      for (const el of parallax) {
+        const r = el.getBoundingClientRect();
+        const offset = (r.top + r.height / 2 - innerHeight / 2) * (parseFloat(el.dataset.parallax) || 0.15);
+        el.style.transform = `translate3d(0, ${(-offset).toFixed(1)}px, 0)`;
+      }
+    };
+    addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+    update();
+  }
+
+  // ===== Marquee: duplicate the items once for a seamless loop =====
+  document.querySelectorAll(".marquee-track").forEach((track) => {
+    const clones = [...track.children].map((n) => {
+      const c = n.cloneNode(true);
+      c.setAttribute("aria-hidden", "true");
+      return c;
+    });
+    track.append(...clones);
+  });
+
+  // ===== Sparkles drifting up out of [data-sparkles] =====
+  if (!reduce) {
+    document.querySelectorAll("[data-sparkles]").forEach((host) => {
+      const glyphs = ["✨", "✨", "✨", "⭐"];
+      setInterval(() => {
+        if (document.hidden) return;
+        const s = document.createElement("span");
+        s.className = "sparkle";
+        s.setAttribute("aria-hidden", "true");
+        s.textContent = glyphs[Math.floor(Math.random() * glyphs.length)];
+        // Spawn in the side gutters only, so no sparkle ever drifts across the copy.
+        const gutter = host.clientWidth < 700 ? 6 : 16;
+        const edge = Math.random() * gutter;
+        s.style.left = (Math.random() < 0.5 ? edge : 100 - edge) + "%";
+        s.style.top = 30 + Math.random() * 60 + "%";
+        s.style.fontSize = 10 + Math.random() * 16 + "px";
+        host.append(s);
+        const rise = 120 + Math.random() * 180;
+        s.animate(
+          [
+            { opacity: 0, translate: "0 0", rotate: "0deg" },
+            { opacity: 1, translate: `0 -${rise * 0.25}px`, rotate: "40deg", offset: 0.2 },
+            { opacity: 0, translate: `0 -${rise}px`, rotate: "180deg" },
+          ],
+          { duration: 3000 + Math.random() * 2000, easing: "ease-out" }
+        ).onfinish = () => s.remove();
+      }, 400);
+    });
+  }
+
+  // ===== Toast =====
+  const toast = document.createElement("div");
+  toast.className = "slop-toast";
+  toast.setAttribute("role", "status");
+  document.body.append(toast);
+  let toastTimer;
+  const showToast = (msg) => {
+    toast.textContent = msg;
+    toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+  };
+
+  // ===== "Ask AI ✨" chat bubble =====
+  if (!document.body.hasAttribute("data-no-fab") && !document.querySelector(".fab-ai")) {
+    const fab = document.createElement("button");
+    fab.className = "fab-ai";
+    fab.type = "button";
+    fab.innerHTML = '<span aria-hidden="true">✨</span><span class="fab-ai-label">Ask AI</span>';
+    fab.setAttribute("aria-label", "Ask AI");
+    fab.dataset.toast = "🤖 Hi there! 👋 I'm your AI assistant. How can I help you unlock your full potential today? ✨";
+    document.body.append(fab);
+  }
+  // ===== Confetti =====
+  const confetti = (x, y) => {
+    if (reduce) return;
+    const bits = ["✨", "🎉", "🚀", "💜", "⭐", "🔥", "💫"];
+    for (let i = 0; i < 28; i++) {
+      const s = document.createElement("span");
+      s.className = "confetti";
+      s.setAttribute("aria-hidden", "true");
+      s.textContent = bits[i % bits.length];
+      s.style.left = x + "px";
+      s.style.top = y + "px";
+      document.body.append(s);
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 80 + Math.random() * 220;
+      const dx = Math.cos(angle) * dist, dy = Math.sin(angle) * dist + 140;
+      s.animate(
+        [
+          { transform: "translate(-50%, -50%) scale(.4)", opacity: 1 },
+          { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${Math.random() * 720 - 360}deg) scale(1)`, opacity: 0 },
+        ],
+        { duration: 1200 + Math.random() * 600, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" }
+      ).onfinish = () => s.remove();
+    }
+  };
+
+  // Where a click came from, or the element's center for keyboard clicks.
+  const clickPoint = (e, el) => {
+    if (e.clientX || e.clientY) return [e.clientX, e.clientY];
+    const r = el.getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  };
+
+  // ===== Bottom-left dock: "⚡ Built with AI" badge and the flavor pill =====
+  const dock = document.createElement("div");
+  dock.className = "slop-dock";
+  let badge = document.querySelector(".built-with");
+  if (!badge && !document.body.hasAttribute("data-no-badge")) {
+    badge = document.createElement("div");
+    badge.className = "built-with";
+    badge.textContent = "⚡ Built with AI";
+  }
+  if (badge) dock.append(badge);
+
+  // The flavor pill cycles the page through every flavor, starting from the one it is showing,
+  // and keeps ?flavor= in the address bar so the current flavor can be shared as a link.
+  if (!document.body.hasAttribute("data-no-flavors")) {
+    const currentIndex = () => Math.max(0, FLAVORS.findIndex((f) => f.id === (root.dataset.flavor || "classic")));
+    const pill = document.createElement("button");
+    pill.type = "button";
+    pill.className = "flavor-pill";
+    const render = () => {
+      const f = FLAVORS[currentIndex()];
+      pill.innerHTML = `<span aria-hidden="true">🎨</span> <span class="flavor-pill-label">Flavor:</span> ${f.name}`;
+      pill.setAttribute("aria-label", `Switch flavor (now ${f.name})`);
+    };
+    render();
+    // The label follows the page, however its flavor gets changed.
+    new MutationObserver(render).observe(root, { attributes: true, attributeFilter: ["data-flavor"] });
+    pill.addEventListener("click", (e) => {
+      const f = FLAVORS[(currentIndex() + 1) % FLAVORS.length];
+      const [x, y] = clickPoint(e, pill);
+      const swap = () => {
+        setFlavor(f.id);
+        try {
+          const url = new URL(location.href);
+          url.searchParams.set("flavor", f.id);
+          history.replaceState(history.state, "", url);
+        } catch {
+          // Some file:// pages refuse address changes; the flavor still switches.
+        }
+      };
+      const celebrate = () => {
+        confetti(x, y);
+        showToast(f.toast);
+      };
+      if (document.startViewTransition && !reduce) document.startViewTransition(swap).finished.finally(celebrate);
+      else {
+        swap();
+        celebrate();
+      }
+    });
+    dock.append(pill);
+  }
+  if (dock.children.length) document.body.append(dock);
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest(".btn-slop, .fab-ai, [data-confetti]");
+    if (!btn) return;
+    if (btn.closest("form") || btn.getAttribute("href") === "#") e.preventDefault();
+    confetti(...clickPoint(e, btn));
+    showToast(btn.dataset.toast || "🎉 Welcome aboard! You're going to love it ✨");
+  });
+
+  console.log(
+    "%c✨ Built with love and AI ✨",
+    "background:linear-gradient(90deg,#8b5cf6,#d946ef);color:#fff;padding:8px 16px;border-radius:9999px;font-weight:700"
+  );
+})();
+
+</script>
+</body>
+</html>

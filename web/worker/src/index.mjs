@@ -1,0 +1,251 @@
+// The sloppify web tool's API, a Cloudflare Worker. It holds the Anthropic key, builds every prompt itself
+// from the skill's files, fetches public pages, and enforces the limits that keep the key's spend bounded.
+//
+//   GET  /api/page?url=...  -> { url, html, css: [...], cssFailures: [...] }   a page and its stylesheets
+//   POST /api/generate      -> a server-sent event stream while Claude writes the page
+//        { mode: "create" | "remake", subject?, url?, flavor, target, retry? }
+//
+// Scoring and inlining the kit run in the visitor's browser, so this Worker stays within the Free plan.
+
+import Anthropic from "@anthropic-ai/sdk";
+import { fetchText, normalizeTarget } from "../../../skills/sloppify/scripts/lib/fetch-page.mjs";
+import { formatGrab, grabPage } from "../../../skills/sloppify/scripts/lib/grab-core.mjs";
+import { stylesheetHrefs } from "../../../skills/sloppify/scripts/lib/slop-core.mjs";
+import { FLAVORS, SYSTEM_PROMPT, userMessage } from "./prompt.mjs";
+import MOCK_PAGE from "../../../docs/demo/index.html";
+
+const json = (body, status = 200, headers = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
+
+// ===== Who may call, and how often =====
+const corsHeaders = (request, env) => {
+  const origin = request.headers.get("origin") || "";
+  const allowed = (env.ALLOWED_ORIGINS || "").split(",").map((o) => o.trim()).filter(Boolean);
+  if (!allowed.includes(origin)) return {};
+  return {
+    "access-control-allow-origin": origin,
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+    "access-control-allow-headers": "content-type",
+    "access-control-max-age": "86400",
+    vary: "origin",
+  };
+};
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+// Daily counters in KV: per visitor and for everyone together. KV is eventually consistent, so the caps are
+// approximate, which is fine for a spend guard. Returns an error message when a cap is reached.
+async function takeGeneration(env, ip) {
+  if (env.BURST) {
+    const { success } = await env.BURST.limit({ key: ip });
+    if (!success) return "Too many pages at once. Wait a minute and try again.";
+  }
+  if (!env.LIMITS) return null;
+  const perIp = Number(env.DAILY_PER_IP || 12);
+  const total = Number(env.DAILY_TOTAL || 150);
+  const ipKey = `gen:${today()}:${ip}`;
+  const allKey = `gen:${today()}:all`;
+  const [mine, all] = await Promise.all([env.LIMITS.get(ipKey), env.LIMITS.get(allKey)]);
+  if (Number(all || 0) >= total) return "The tool has made all the pages it can make today. Come back tomorrow, or run the skill yourself.";
+  if (Number(mine || 0) >= perIp) return `That's ${perIp} pages from you today, the daily limit. Come back tomorrow.`;
+  const ttl = { expirationTtl: 60 * 60 * 48 };
+  await Promise.all([
+    env.LIMITS.put(ipKey, String(Number(mine || 0) + 1), ttl),
+    env.LIMITS.put(allKey, String(Number(all || 0) + 1), ttl),
+  ]);
+  return null;
+}
+
+// ===== Fetching public pages =====
+// Only public http(s) pages by name: no IP addresses, no local names, no other ports.
+function publicUrl(raw) {
+  let url;
+  try {
+    url = new URL(normalizeTarget(String(raw || "").slice(0, 2000)));
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase();
+  if (!["http:", "https:"].includes(url.protocol) || url.port || url.username || url.password) return null;
+  if (!host.includes(".") || /^[\d.]+$/.test(host) || host.includes(":") || /(?:^|\.)(?:localhost|local|internal|test)$/.test(host)) return null;
+  return url;
+}
+
+async function fetchPage(url) {
+  const page = await fetchText(url.href, { timeoutMs: 12000, maxBytes: 2_000_000 });
+  const hrefs = stylesheetHrefs(page.text);
+  const results = await Promise.allSettled(
+    hrefs.map((href) => {
+      const cssUrl = publicUrl(new URL(href, page.url).href);
+      return cssUrl ? fetchText(cssUrl.href, { timeoutMs: 8000, maxBytes: 1_500_000 }) : Promise.reject(new Error("not public"));
+    }),
+  );
+  const css = [];
+  const cssFailures = [];
+  results.forEach((r, i) => (r.status === "fulfilled" ? css.push(r.value.text) : cssFailures.push(hrefs[i])));
+  return { url: page.url, html: page.text, css, cssFailures };
+}
+
+async function handlePage(request, env, cors) {
+  const url = publicUrl(new URL(request.url).searchParams.get("url"));
+  if (!url) return json({ error: "Give a public website address, such as stripe.com." }, 400, cors);
+  if (env.FETCH_BURST) {
+    const { success } = await env.FETCH_BURST.limit({ key: request.headers.get("cf-connecting-ip") || "unknown" });
+    if (!success) return json({ error: "Too many requests. Wait a minute and try again." }, 429, cors);
+  }
+  try {
+    return json(await fetchPage(url), 200, cors);
+  } catch (err) {
+    return json(
+      { error: `Couldn't read ${url.hostname}: ${err.message}. Some sites block automated readers; try another page.` },
+      502,
+      cors,
+    );
+  }
+}
+
+// ===== Generating a page =====
+const TARGETS = /^(?:default|max|\d{1,2}|100)$/;
+
+function readGenerateBody(body) {
+  const mode = body?.mode === "remake" ? "remake" : body?.mode === "create" ? "create" : null;
+  if (!mode) return { error: "Unknown mode." };
+  const flavor = body.flavor === "auto" || FLAVORS.includes(body.flavor) ? body.flavor : "auto";
+  const target = TARGETS.test(String(body.target)) ? String(body.target) : "default";
+  const subject = typeof body.subject === "string" ? body.subject.replace(/\s+/g, " ").trim().slice(0, 160) : "";
+  let retry;
+  if (body.retry && Array.isArray(body.retry.checks)) {
+    // Only the scorer's own check names and hints can come back, so a retry cannot smuggle in a prompt.
+    retry = {
+      pct: Math.max(0, Math.min(100, Math.round(Number(body.retry.pct) || 0))),
+      checks: body.retry.checks.filter((c) => typeof c === "string").slice(0, 48).map((c) => c.slice(0, 200)),
+    };
+  }
+  return { mode, flavor, target, subject, url: body.url, retry };
+}
+
+// For local development without an API key (MOCK=1 in .dev.vars): replays the KnitFlow demo, without its
+// inlined kit, in the same event format the Messages API streams.
+function mockStream() {
+  const page = MOCK_PAGE.replace(/<style data-slop-kit>[\s\S]*?<\/style>/, "<!-- slop-kit -->").replace(
+    /<script data-slop-kit>[\s\S]*?<\/script>/,
+    "",
+  );
+  const encoder = new TextEncoder();
+  const event = (type, data) => encoder.encode(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+  let i = 0;
+  return new ReadableStream({
+    async start(controller) {
+      controller.enqueue(event("message_start", { message: { model: "mock", usage: { input_tokens: 0, output_tokens: 0 } } }));
+      await new Promise((r) => setTimeout(r, 800));
+    },
+    async pull(controller) {
+      if (i >= page.length) {
+        controller.enqueue(event("message_delta", { delta: { stop_reason: "end_turn" }, usage: { output_tokens: Math.round(page.length / 3.5) } }));
+        controller.enqueue(event("message_stop", {}));
+        controller.close();
+        return;
+      }
+      const chunk = page.slice(i, i + 400);
+      i += 400;
+      await new Promise((r) => setTimeout(r, 15));
+      controller.enqueue(event("content_block_delta", { index: 0, delta: { type: "text_delta", text: chunk } }));
+    },
+  });
+}
+
+// The response is a server-sent event stream: a few "sloppify" events of our own (status, errors), then
+// Claude's own stream passed through byte for byte. Parsing it here would spend the Worker's small CPU
+// budget on every token, so the browser parses it instead.
+function generate(env, params) {
+  const encoder = new TextEncoder();
+  const { readable, writable } = new TransformStream();
+  const writer = writable.getWriter();
+  const send = (event) => writer.write(encoder.encode(`event: sloppify\ndata: ${JSON.stringify(event)}\n\n`));
+
+  const run = async () => {
+    try {
+      let grab;
+      if (params.mode === "remake") {
+        const url = publicUrl(params.url);
+        if (!url) throw new Error("Give a public website address, such as stripe.com.");
+        await send({ type: "status", phase: "reading", message: `Reading ${url.hostname}` });
+        const page = await fetchText(url.href, { timeoutMs: 12000, maxBytes: 2_000_000 });
+        grab = formatGrab(grabPage(page.text), { target: url.href, finalUrl: page.url }).slice(0, 12000);
+        params.url = url.href;
+      }
+      await send({ type: "status", phase: "thinking", message: "Claude is planning the page" });
+
+      if (env.MOCK === "1") {
+        await writer.releaseLock();
+        await mockStream().pipeTo(writable);
+        return;
+      }
+      const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+      const model = env.MODEL || "claude-sonnet-5-5";
+      const body = {
+        model,
+        max_tokens: 32000,
+        stream: true,
+        output_config: { effort: env.EFFORT || "medium" },
+        system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral", ttl: "1h" } }],
+        messages: [{ role: "user", content: userMessage({ ...params, grab }) }],
+      };
+      // Refusal fallbacks exist on Sonnet and Opus, not on Haiku.
+      if (!model.startsWith("claude-haiku")) {
+        body.betas = ["server-side-fallback-2026-07-01"];
+        body.fallbacks = "default";
+      }
+      const response = await client.beta.messages.create(body).asResponse();
+      await writer.releaseLock();
+      await response.body.pipeTo(writable);
+    } catch (err) {
+      const status = err?.status;
+      const message =
+        status === 429 || status === 529
+          ? "Claude is busy right now. Try again in a minute."
+          : status === 400 && /credit|balance/i.test(err.message)
+            ? "The tool has run out of API credit for now. Try again later, or run the skill yourself."
+            : err.message || "Something went wrong.";
+      try {
+        await send({ type: "error", message });
+        await writer.close();
+      } catch {
+        // The stream was already handed to Claude's response, which closes it.
+      }
+    }
+  };
+  // Keep the Worker alive until the stream is done, while the response starts flowing at once.
+  return { readable, done: run() };
+}
+
+async function handleGenerate(request, env, ctx, cors) {
+  if (!env.ANTHROPIC_API_KEY) return json({ error: "The tool isn't set up with an API key yet." }, 503, cors);
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "Send JSON." }, 400, cors);
+  }
+  const params = readGenerateBody(body);
+  if (params.error) return json({ error: params.error }, 400, cors);
+  const limited = await takeGeneration(env, request.headers.get("cf-connecting-ip") || "unknown");
+  if (limited) return json({ error: limited }, 429, cors);
+  const { readable, done } = generate(env, params);
+  ctx.waitUntil(done);
+  return new Response(readable, {
+    headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store", ...cors },
+  });
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const cors = corsHeaders(request, env);
+    const { pathname } = new URL(request.url);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    if (pathname === "/api/page" && request.method === "GET") return handlePage(request, env, cors);
+    if (pathname === "/api/generate" && request.method === "POST") return handleGenerate(request, env, ctx, cors);
+    if (pathname === "/") return new Response("sloppify API. The tool lives at https://mjlading.github.io/sloppify/\n");
+    return json({ error: "Not found." }, 404, cors);
+  },
+};
