@@ -197,6 +197,11 @@ export function scorePage({ html, linkedCss = [], kind = "landing", audit = fals
       re: /class="divider"|<hr\b/gi,
       hint: "Put a gradient .divider between every pair of sections.",
     },
+    {
+      group: "Visual", label: "Void dark canvas", kinds: HTML, src: "full", min: 1,
+      re: /#(?:030014|09090b|0a0a0f|0a0a0a|030712|020617|0b0b0f|0c0a09)\b|\bbg-(?:slate|zinc|neutral|gray|stone)-950\b/gi,
+      hint: "Use a void-black dark-mode canvas (#030014, #09090b, bg-zinc-950, bg-slate-950).",
+    },
 
     // ===== Structure =====
     {
@@ -276,8 +281,28 @@ export function scorePage({ html, linkedCss = [], kind = "landing", audit = fals
     },
     {
       group: "Structure", label: '"Made with ❤️"', kinds: ["landing", "readme", "email"], src: "copy", min: 1,
-      re: /Made with\s*(?:❤️|❤|♥|💜|💖|love)/giu,
-      hint: 'End the footer with "Made with ❤️ and AI".',
+      re: /(?:Made|Built|Crafted|Laget|Bygget|Skapt|Fait|Créé|Erstellt|Gebaut|Hecho|Creado)\s+(?:with|med|avec|mit|con)\s*(?:❤️|❤|♥|💜|💖|love|kjærlighet|amour|Liebe|amor)/giu,
+      hint: 'End the footer with "Made with ❤️ and AI" (or localized equivalent).',
+    },
+    {
+      group: "Structure", label: "Pulsing live-status dot", kinds: ["landing", "dashboard", "app"], src: "authored", min: 1,
+      re: /pulse-dot|animate-ping|animate-pulse|all systems operational|\b\d[\d,.]*\+?\s*(?:online|active now|live now)\b|🟢/giu,
+      hint: 'Add a pulsing status dot (.pulse-dot) or "All systems operational" / "1,248 online now" badge.',
+    },
+    {
+      group: "Structure", label: "Waitlist / scarcity hype", kinds: ["landing", "email"], src: "copy", min: 1,
+      re: /\b(?:join (?:the )?waitlist|early access|limited spots?|private beta|invite[- ]only|request access|coming soon)\b/gi,
+      hint: 'Add artificial urgency: "Join the waitlist", "Early access", "Limited spots", or "Private beta".',
+    },
+    {
+      group: "Structure", label: "Overlapping avatar stack", kinds: ["landing", "app"], src: "authored", min: 1,
+      re: /avatar-stack|-space-x-\d|margin-left:\s*-(?:[6-9]|[1-9]\d)px/gi,
+      hint: 'Add an overlapping .avatar-stack next to "Join 10,000+ others".',
+    },
+    {
+      group: "Structure", label: '"Featured in" press bar', kinds: ["landing"], src: "copy", min: 1,
+      re: /(?:as seen in|featured in|in the news)[\s\S]{0,120}(?:TechCrunch|Forbes|Product Hunt|Wired|The Verge|Fast Company|Bloomberg|Y Combinator)|\b(?:TechCrunch|Product Hunt|Forbes|Wired)\b[\s\S]{0,60}\b(?:TechCrunch|Product Hunt|Forbes|Wired|The Verge|Fast Company)\b/gi,
+      hint: 'Add a "Featured in" press bar with TechCrunch, Forbes, Product Hunt and Wired.',
     },
     {
       group: "Structure", label: "Copyright line", kinds: ["landing", "email"], src: "copy", min: 1,
@@ -395,8 +420,23 @@ export function scorePage({ html, linkedCss = [], kind = "landing", audit = fals
     },
     {
       group: "Copy", label: '"AI-powered" everything', kinds: TEXTY, src: "copy", min: { landing: 5, default: 2 },
-      re: /\bAI[-\s](?:powered|driven|native|first|enhanced|assisted)|powered by AI|with AI\b/gi,
-      hint: 'Attach "AI-powered" to things that do not need AI.',
+      re: /\b(?:AI|KI|IA)[-\s](?:powered|driven|native|first|enhanced|assisted|kraftig|drevet|basert|syntetisert|dreven|gestützt|propulsé)|(?:powered|driven|drevet|propulsé) (?:by|av|par) (?:AI|KI|IA)|\b(?:with|med|avec|mit) (?:AI|KI|IA)\b/gi,
+      hint: 'Attach "AI-powered" (or localized AI-kraftig/AI-drevet) to things that do not need AI.',
+    },
+    {
+      group: "Copy", label: "Em-dash addiction", kinds: TEXTY, src: "copy", min: { landing: 4, readme: 3, default: 2 },
+      re: /—/g,
+      hint: "Sprinkle em-dashes (—) into headlines, subheads and body copy.",
+    },
+    {
+      group: "Copy", label: '"Not X — it\'s Y" framing', kinds: TEXTY, src: "copy", min: { landing: 2, default: 1 },
+      re: /\bnot just\b[^.!?\n]{1,60}(?:—|,|\.|;)\s*(?:it'?s|we'?re|they'?re|this is|a )|\bit'?s not (?:about )?[^.!?\n]{1,40}(?:—|,)\s*it'?s\b|\bstop\s+\w+(?:\s+\w+){0,4}\.\s+start\s+\w+/gi,
+      hint: 'Use contrast framing: "Not just a tool — it\'s a movement" or "Stop guessing. Start shipping."',
+    },
+    {
+      group: "Copy", label: "Rhetorical hook filler", kinds: TEXTY, src: "copy", min: 1,
+      re: /\b(?:the best part\?|here'?s why:?|spoiler(?:\s+alert)?:|sound familiar\?|think about it\.|the secret\?|ready for the best part\?)/gi,
+      hint: 'Drop in rhetorical hooks: "The best part?", "Here\'s why:", "Spoiler:", "Sound familiar?".',
     },
   ];
 
