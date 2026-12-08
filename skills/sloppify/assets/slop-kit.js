@@ -5,6 +5,20 @@
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const ease = "cubic-bezier(.4,0,.2,1)";
 
+  // ===== Flavors: ?flavor=terminal in the URL picks one, so a link can open the page in any of them =====
+  const FLAVORS = [
+    { id: "classic", name: "Classic", toast: "💜 Classic purple restored. Peak slop achieved! ✨" },
+    { id: "editorial", name: "Editorial", toast: "✍️ Editorial flavor: tasteful, refined, still slop. ✨" },
+    { id: "terminal", name: "Terminal", toast: "💻 Terminal flavor: now 10x more hacker. 🚀" },
+    { id: "light", name: "Light", toast: "☀️ Light flavor: same slop, now with sunscreen. ✨" },
+  ];
+  const setFlavor = (id) => {
+    if (id === "classic") delete root.dataset.flavor;
+    else root.dataset.flavor = id;
+  };
+  const linkedFlavor = new URLSearchParams(location.search).get("flavor");
+  if (FLAVORS.some((f) => f.id === linkedFlavor)) setFlavor(linkedFlavor);
+
   // ===== Background: dot grid, noise and four orbs, unless the page brought its own =====
   if (!document.querySelector(".slop-bg")) {
     const bg = document.createElement("div");
@@ -212,15 +226,9 @@
   }
   if (badge) dock.append(badge);
 
-  // The flavor pill cycles the page through every flavor, starting from the one the page was built in.
+  // The flavor pill cycles the page through every flavor, starting from the one it is showing,
+  // and keeps ?flavor= in the address bar so the current flavor can be shared as a link.
   if (!document.body.hasAttribute("data-no-flavors")) {
-    const FLAVORS = [
-      { id: "classic", name: "Classic", toast: "💜 Classic purple restored. Peak slop achieved! ✨" },
-      { id: "editorial", name: "Editorial", toast: "✍️ Editorial flavor: tasteful, refined, still slop. ✨" },
-      { id: "terminal", name: "Terminal", toast: "💻 Terminal flavor: now 10x more hacker. 🚀" },
-      { id: "light", name: "Light", toast: "☀️ Light flavor: same slop, now with sunscreen. ✨" },
-    ];
-    const root = document.documentElement;
     const currentIndex = () => Math.max(0, FLAVORS.findIndex((f) => f.id === (root.dataset.flavor || "classic")));
     const pill = document.createElement("button");
     pill.type = "button";
@@ -237,8 +245,14 @@
       const f = FLAVORS[(currentIndex() + 1) % FLAVORS.length];
       const [x, y] = clickPoint(e, pill);
       const swap = () => {
-        if (f.id === "classic") delete root.dataset.flavor;
-        else root.dataset.flavor = f.id;
+        setFlavor(f.id);
+        try {
+          const url = new URL(location.href);
+          url.searchParams.set("flavor", f.id);
+          history.replaceState(history.state, "", url);
+        } catch {
+          // Some file:// pages refuse address changes; the flavor still switches.
+        }
       };
       const celebrate = () => {
         confetti(x, y);

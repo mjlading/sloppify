@@ -33,6 +33,7 @@
  *   light       light-mode SaaS: white, indigo #4f46e5 buttons with an indigo glow, pastel lavender-pink orbs
  *   In your own styles, color text with var(--text), var(--text-soft) and var(--muted), never #fff,
  *   so the page works in every flavor.
+ *   A link can open any page in a flavor: page.html?flavor=terminal (classic, editorial, terminal, light).
  *
  * DATA HOOKS (slop-kit.js)
  *   data-typewriter="Word one|Word two|Word three"   cycles words with a caret; write the first word as the
@@ -48,6 +49,8 @@
  * "Ask AI ✨" chat bubble with a pulsing ring (.fab-ai), and a bottom-left .slop-dock holding a
  * "⚡ Built with AI" badge (.built-with) and a "🎨 Flavor: Classic" pill (.flavor-pill) that cycles the
  * page through all four flavors with a crossfade, confetti and a toast.
+ * To make the badge a link, write your own <a class="built-with" href="..."> anywhere in <body>; the kit
+ * moves it into the dock instead of adding one.
  * Opt out with data-no-fab / data-no-badge / data-no-flavors on <body>.
  * Custom properties live on :root; override them in your own <style> (light mode, other brand colors).
  */
@@ -638,9 +641,9 @@ img, svg { max-width: 100%; }
   font: 600 12px/1.5 var(--font-sans);
   white-space: nowrap;
 }
-.flavor-pill { cursor: pointer; transition: all 0.6s var(--ease-bounce); }
-.flavor-pill:hover { translate: 0 -3px; scale: 1.06; border-color: rgba(var(--accent-rgb), 0.6); box-shadow: var(--glow); color: var(--text); }
-.flavor-pill:focus-visible { outline: 2px solid rgb(var(--accent-rgb)); outline-offset: 3px; }
+.flavor-pill, a.built-with { cursor: pointer; transition: all 0.6s var(--ease-bounce); }
+.flavor-pill:hover, a.built-with:hover { translate: 0 -3px; scale: 1.06; border-color: rgba(var(--accent-rgb), 0.6); box-shadow: var(--glow); color: var(--text); }
+.flavor-pill:focus-visible, a.built-with:focus-visible { outline: 2px solid rgb(var(--accent-rgb)); outline-offset: 3px; }
 ::view-transition-old(root),
 ::view-transition-new(root) { animation-duration: 0.5s; }
 @media (max-width: 520px) {
@@ -1209,6 +1212,7 @@ img, svg { max-width: 100%; }
   </div>
 </footer>
 
+<a class="built-with" href="https://github.com/mjlading/sloppify" title="Made with sloppify, a Claude skill">⚡ Built with AI</a>
 <script data-slop-kit>
 /* slop-kit v2 - behavior for slop-kit.css. See the class index at the top of slop-kit.css. */
 (() => {
@@ -1216,6 +1220,20 @@ img, svg { max-width: 100%; }
   root.classList.add("js");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const ease = "cubic-bezier(.4,0,.2,1)";
+
+  // ===== Flavors: ?flavor=terminal in the URL picks one, so a link can open the page in any of them =====
+  const FLAVORS = [
+    { id: "classic", name: "Classic", toast: "💜 Classic purple restored. Peak slop achieved! ✨" },
+    { id: "editorial", name: "Editorial", toast: "✍️ Editorial flavor: tasteful, refined, still slop. ✨" },
+    { id: "terminal", name: "Terminal", toast: "💻 Terminal flavor: now 10x more hacker. 🚀" },
+    { id: "light", name: "Light", toast: "☀️ Light flavor: same slop, now with sunscreen. ✨" },
+  ];
+  const setFlavor = (id) => {
+    if (id === "classic") delete root.dataset.flavor;
+    else root.dataset.flavor = id;
+  };
+  const linkedFlavor = new URLSearchParams(location.search).get("flavor");
+  if (FLAVORS.some((f) => f.id === linkedFlavor)) setFlavor(linkedFlavor);
 
   // ===== Background: dot grid, noise and four orbs, unless the page brought its own =====
   if (!document.querySelector(".slop-bg")) {
@@ -1424,15 +1442,9 @@ img, svg { max-width: 100%; }
   }
   if (badge) dock.append(badge);
 
-  // The flavor pill cycles the page through every flavor, starting from the one the page was built in.
+  // The flavor pill cycles the page through every flavor, starting from the one it is showing,
+  // and keeps ?flavor= in the address bar so the current flavor can be shared as a link.
   if (!document.body.hasAttribute("data-no-flavors")) {
-    const FLAVORS = [
-      { id: "classic", name: "Classic", toast: "💜 Classic purple restored. Peak slop achieved! ✨" },
-      { id: "editorial", name: "Editorial", toast: "✍️ Editorial flavor: tasteful, refined, still slop. ✨" },
-      { id: "terminal", name: "Terminal", toast: "💻 Terminal flavor: now 10x more hacker. 🚀" },
-      { id: "light", name: "Light", toast: "☀️ Light flavor: same slop, now with sunscreen. ✨" },
-    ];
-    const root = document.documentElement;
     const currentIndex = () => Math.max(0, FLAVORS.findIndex((f) => f.id === (root.dataset.flavor || "classic")));
     const pill = document.createElement("button");
     pill.type = "button";
@@ -1449,8 +1461,14 @@ img, svg { max-width: 100%; }
       const f = FLAVORS[(currentIndex() + 1) % FLAVORS.length];
       const [x, y] = clickPoint(e, pill);
       const swap = () => {
-        if (f.id === "classic") delete root.dataset.flavor;
-        else root.dataset.flavor = f.id;
+        setFlavor(f.id);
+        try {
+          const url = new URL(location.href);
+          url.searchParams.set("flavor", f.id);
+          history.replaceState(history.state, "", url);
+        } catch {
+          // Some file:// pages refuse address changes; the flavor still switches.
+        }
       };
       const celebrate = () => {
         confetti(x, y);

@@ -1,12 +1,17 @@
 # sloppify ✨
 
+**[▶ See the live demo: KnitFlow AI, knitting but smarter](https://mjlading.github.io/sloppify/)**
+
 A Claude skill that makes the most exaggerated AI-slop designs possible, and scores how sloppy any website is.
+The demo above is a page it made.
 
 | Classic | Editorial |
 |---|---|
-| ![The KnitFlow AI example page in the classic flavor: space-purple background, gradient headline, glowing orbs](docs/flavor-classic.webp) | ![The same page in the editorial flavor: cream background, terracotta accents, serif headline](docs/flavor-editorial.webp) |
+| [![The KnitFlow AI example page in the classic flavor: space-purple background, gradient headline, glowing orbs](docs/flavor-classic.webp)](https://mjlading.github.io/sloppify/?flavor=classic) | [![The same page in the editorial flavor: cream background, terracotta accents, serif headline](docs/flavor-editorial.webp)](https://mjlading.github.io/sloppify/?flavor=editorial) |
 | **Terminal** | **Light** |
-| ![The same page in the terminal flavor: near-black background, acid-green accents, monospace text](docs/flavor-terminal.webp) | ![The same page in the light flavor: white background, indigo buttons, pastel blobs](docs/flavor-light.webp) |
+| [![The same page in the terminal flavor: near-black background, acid-green accents, monospace text](docs/flavor-terminal.webp)](https://mjlading.github.io/sloppify/?flavor=terminal) | [![The same page in the light flavor: white background, indigo buttons, pastel blobs](docs/flavor-light.webp)](https://mjlading.github.io/sloppify/?flavor=light) |
+
+Click a screenshot to open that flavor live, then try the 🎨 Flavor pill in the corner.
 
 Unreviewed AI output converges on one look: purple gradients, glassmorphism, glowing blurred orbs, sparkle emoji as icons, "10K+ happy users", five-star testimonials from Sarah Johnson (CEO at TechCorp), and copy that says nothing.
 It is glossy, confident, technically competent and completely generic.
@@ -91,7 +96,7 @@ The score is the average progress of all checks toward their targets, so it move
 When auditing, each tell is marked 🚩 (full slop), 🟡 (a trace) or ⚪ (clean), with quoted matches as evidence:
 
 ```
-🔍 Slop audit for examples/knitflow.html (kind: landing)
+🔍 Slop audit for docs/index.html (kind: landing)
 
 VISUAL
   🚩 Gradient text.............   26 / 6   "gradient-text" "eyebrow" "step-num" "stat-number"
@@ -102,7 +107,7 @@ VISUAL
 🧪 Slop score: 100% · ✨ MAXIMUM SLOP ✨ (48 of 48 tells in full, 0 traces)
 ```
 
-As a rough calibration from December 2026: example.com scored 0%, Hacker News 2%, gov.uk 9%, polished developer-tool sites such as Linear, Stripe, Cursor and Vercel 18% to 31%, and the [KnitFlow example](examples/knitflow.html) 100%.
+As a rough calibration from December 2026: example.com scored 0%, Hacker News 2%, gov.uk 9%, polished developer-tool sites such as Linear, Stripe, Cursor and Vercel 18% to 31%, and the [KnitFlow demo](https://mjlading.github.io/sloppify/) 100%.
 The score measures resemblance to the generic AI look, not quality or authorship: people invented every one of these tells, and a page can score high and still be good.
 
 ### Running the scorer on its own
@@ -134,7 +139,7 @@ skills/sloppify/
 └── scripts/
     ├── inline-kit.mjs        inlines the kit so a page ships as one file
     └── slop-score.mjs        the slop scorer
-examples/knitflow.html        a finished page at 100%
+docs/index.html               the KnitFlow demo, a finished page at 100% (served by GitHub Pages)
 ```
 
 ## Guardrails

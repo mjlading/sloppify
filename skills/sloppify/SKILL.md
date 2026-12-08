@@ -88,6 +88,7 @@ The first wave is space-purple SaaS; when models were told to stop using purple,
 If the user names a flavor or a look, use it; if the subject obviously calls for one, use that; otherwise use classic.
 Either way, offer the other flavors in your closing question, so the user knows they can switch with one sentence.
 Every page built on the kit also gets a "🎨 Flavor" pill in the bottom-left corner that cycles through all four flavors live, so tell the user they can click it to preview the others.
+A link can also open the page in any flavor, such as `page.html?flavor=terminal`, which is handy when the user wants to share one.
 A flavor changes the paint, never the slop density: every flavor still has the orbs, the glass, the emoji and the copy, and still has to reach MAXIMUM SLOP.
 The values for each are in `references/visual.md`.
 

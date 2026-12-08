@@ -158,7 +158,8 @@ The kit adds the last three automatically; opt out with `data-no-fab`, `data-no-
 
 The default flavor is classic purple, with every second-wave tell stacked on top.
 Switch flavors with `<html data-flavor="...">`; the kit recolors everything, including the orbs, glows, buttons, FAB and badges.
-The flavor pill starts from whatever flavor the page was built in.
+The flavor pill starts from whatever flavor the page is showing, and keeps `?flavor=` in the address bar.
+A link can open any page in a flavor: `page.html?flavor=terminal`.
 
 | Flavor | Look | Signature values |
 |---|---|---|
