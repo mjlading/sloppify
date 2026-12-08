@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>sloppify: make AI slop on purpose</title>
-<meta name="description" content="Make anything as AI slop, turn any website into slop, or measure how sloppy a site already is.">
+<title>sloppify: industrial-grade AI slop, made on purpose</title>
+<meta name="description" content="Make anything as AI slop, sloppify any website, or measure how much slop a site already has.">
 <meta property="og:title" content="sloppify">
-<meta property="og:description" content="Make anything as AI slop, turn any website into slop, or measure how sloppy a site already is.">
+<meta property="og:description" content="Make anything as AI slop, sloppify any website, or measure how much slop a site already has.">
 <meta property="og:url" content="https://mjlading.github.io/sloppify/">
 <meta property="og:image" content="https://mjlading.github.io/sloppify/og.jpg">
 <meta name="sloppify-api" content="https://sloppify.sloppify-worker.workers.dev">
@@ -22,122 +22,117 @@
 <body>
 <header class="masthead">
   <h1 class="wordmark">sloppify</h1>
-  <p class="lede">Makes AI slop on purpose, and measures how much of it any page already has.</p>
+  <p class="lede">Industrial-grade AI slop, made on purpose.</p>
   <nav class="links" aria-label="About sloppify">
-    <a href="demo/">See an example page</a>
+    <a href="demo/">See some finished slop</a>
     <a href="https://github.com/mjlading/sloppify">Get the Claude skill</a>
   </nav>
 </header>
 
-<main>
-  <div class="modes" role="tablist" aria-label="What to do">
-    <button role="tab" id="tab-create" aria-controls="panel-create" aria-selected="true">Make something</button>
-    <button role="tab" id="tab-remake" aria-controls="panel-remake" aria-selected="false" tabindex="-1">Sloppify a site</button>
-    <button role="tab" id="tab-score" aria-controls="panel-score" aria-selected="false" tabindex="-1">Score a site</button>
-  </div>
-
-  <form id="panel-create" class="panel" role="tabpanel" aria-labelledby="tab-create" data-mode="create">
-    <p class="panel-intro">Describe anything, and Claude builds it in full AI-slop style: an app, a dashboard or a landing page, whatever fits.</p>
-    <label class="field">
-      <span class="label">What should it be?</span>
-      <input name="subject" maxlength="160" placeholder="Horse tinder" autocomplete="off">
-      <span class="hint">Leave it empty to get an invented AI startup.</span>
-    </label>
-    <fieldset class="field">
-      <legend class="label">Flavor</legend>
-      <div class="choices">
-        <label><input type="radio" name="flavor" value="auto" checked><span>Pick for me</span></label>
-        <label><input type="radio" name="flavor" value="classic"><span>Classic purple</span></label>
-        <label><input type="radio" name="flavor" value="editorial"><span>Editorial cream</span></label>
-        <label><input type="radio" name="flavor" value="terminal"><span>Terminal green</span></label>
-        <label><input type="radio" name="flavor" value="light"><span>Light mode</span></label>
-      </div>
-    </fieldset>
-    <fieldset class="field">
-      <legend class="label">How sloppy</legend>
-      <div class="choices">
-        <label><input type="radio" name="target" value="default" checked><span>At least 50%</span></label>
-        <label><input type="radio" name="target" value="max"><span>Maximum</span></label>
-        <label class="exact"><input type="radio" name="target" value="exact"><span>About <input name="exact" type="number" min="5" max="95" step="5" value="30" aria-label="Slop percentage">%</span></label>
-      </div>
-    </fieldset>
-    <div class="actions">
-      <button type="submit" class="go">Make it</button>
-      <span class="hint">Takes about a minute.</span>
+<div class="control">
+  <main>
+    <div class="modes" role="tablist" aria-label="What to do">
+      <button role="tab" id="tab-create" aria-controls="panel-create" aria-selected="true">Make slop</button>
+      <button role="tab" id="tab-remake" aria-controls="panel-remake" aria-selected="false" tabindex="-1">Sloppify a site</button>
+      <button role="tab" id="tab-score" aria-controls="panel-score" aria-selected="false" tabindex="-1">Measure slop</button>
     </div>
-  </form>
 
-  <form id="panel-remake" class="panel" role="tabpanel" aria-labelledby="tab-remake" data-mode="remake" hidden>
-    <p class="panel-intro">Give a website, and Claude rebuilds its home page as slop: same name, same product, every tell turned up.</p>
-    <label class="field">
-      <span class="label">Website</span>
-      <input name="url" required placeholder="stripe.com" autocomplete="off" inputmode="url" spellcheck="false">
-      <span class="hint">Only the page at this address is read.</span>
-    </label>
-    <fieldset class="field">
-      <legend class="label">Flavor</legend>
-      <div class="choices">
-        <label><input type="radio" name="flavor" value="auto" checked><span>Pick from the site</span></label>
-        <label><input type="radio" name="flavor" value="classic"><span>Classic purple</span></label>
-        <label><input type="radio" name="flavor" value="editorial"><span>Editorial cream</span></label>
-        <label><input type="radio" name="flavor" value="terminal"><span>Terminal green</span></label>
-        <label><input type="radio" name="flavor" value="light"><span>Light mode</span></label>
-      </div>
-    </fieldset>
-    <fieldset class="field">
-      <legend class="label">How sloppy</legend>
-      <div class="choices">
-        <label><input type="radio" name="target" value="default" checked><span>At least 50%</span></label>
-        <label><input type="radio" name="target" value="max"><span>Maximum</span></label>
-        <label class="exact"><input type="radio" name="target" value="exact"><span>About <input name="exact" type="number" min="5" max="95" step="5" value="30" aria-label="Slop percentage">%</span></label>
-      </div>
-    </fieldset>
-    <div class="actions">
-      <button type="submit" class="go">Sloppify the site</button>
-      <span class="hint">Takes about a minute.</span>
-    </div>
-  </form>
-
-  <form id="panel-score" class="panel" role="tabpanel" aria-labelledby="tab-score" data-mode="score" hidden>
-    <p class="panel-intro">Measure how much a page looks like generic AI output, tell by tell. This doesn't judge quality: people invented every one of these tells.</p>
-    <label class="field">
-      <span class="label">Website</span>
-      <input name="url" placeholder="linear.app" autocomplete="off" inputmode="url" spellcheck="false">
-    </label>
-    <details class="paste">
-      <summary>Or paste a page's HTML instead</summary>
+    <form id="panel-create" class="panel" role="tabpanel" aria-labelledby="tab-create" data-mode="create">
       <label class="field">
-        <span class="label">HTML</span>
-        <textarea name="html" rows="6" spellcheck="false" placeholder="&lt;!DOCTYPE html&gt;…"></textarea>
-        <span class="hint">For pages that only render in a browser: save the page there, then paste its source.</span>
+        <span class="label">What should we ruin?</span>
+        <input name="subject" maxlength="160" placeholder="Horse tinder" autocomplete="off">
       </label>
-    </details>
-    <div class="actions">
-      <button type="submit" class="go">Score it</button>
-      <span class="hint">Takes a few seconds, and costs nothing.</span>
-    </div>
-  </form>
+      <fieldset class="field">
+        <legend class="label">Slop flavour</legend>
+        <div class="choices">
+          <label><input type="radio" name="flavor" value="auto" checked><span>Surprise me</span></label>
+          <label><input type="radio" name="flavor" value="classic"><span>Classic</span></label>
+          <label><input type="radio" name="flavor" value="editorial"><span>Editorial</span></label>
+          <label><input type="radio" name="flavor" value="terminal"><span>Terminal</span></label>
+          <label><input type="radio" name="flavor" value="light"><span>Light</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="field">
+        <legend class="label">How sloppy</legend>
+        <div class="choices">
+          <label><input type="radio" name="target" value="default" checked><span>Sloppy enough</span></label>
+          <label><input type="radio" name="target" value="max"><span>Unbearable</span></label>
+          <label class="exact"><input type="radio" name="target" value="exact"><span>About <input name="exact" type="number" min="5" max="95" step="5" value="30" aria-label="Slop percentage">%</span></label>
+        </div>
+      </fieldset>
+      <div class="actions">
+        <button type="submit" class="go">Make slop</button>
+      </div>
+    </form>
 
-  <section id="result" class="result" aria-live="polite" hidden>
+    <form id="panel-remake" class="panel" role="tabpanel" aria-labelledby="tab-remake" data-mode="remake" hidden>
+      <label class="field">
+        <span class="label">Victim</span>
+        <input name="url" required placeholder="stripe.com" autocomplete="off" inputmode="url" spellcheck="false">
+      </label>
+      <fieldset class="field">
+        <legend class="label">Slop flavour</legend>
+        <div class="choices">
+          <label><input type="radio" name="flavor" value="auto" checked><span>Match the site</span></label>
+          <label><input type="radio" name="flavor" value="classic"><span>Classic</span></label>
+          <label><input type="radio" name="flavor" value="editorial"><span>Editorial</span></label>
+          <label><input type="radio" name="flavor" value="terminal"><span>Terminal</span></label>
+          <label><input type="radio" name="flavor" value="light"><span>Light</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="field">
+        <legend class="label">How sloppy</legend>
+        <div class="choices">
+          <label><input type="radio" name="target" value="default" checked><span>Sloppy enough</span></label>
+          <label><input type="radio" name="target" value="max"><span>Unbearable</span></label>
+          <label class="exact"><input type="radio" name="target" value="exact"><span>About <input name="exact" type="number" min="5" max="95" step="5" value="30" aria-label="Slop percentage">%</span></label>
+        </div>
+      </fieldset>
+      <div class="actions">
+        <button type="submit" class="go">Sloppify it</button>
+      </div>
+    </form>
+
+    <form id="panel-score" class="panel" role="tabpanel" aria-labelledby="tab-score" data-mode="score" hidden>
+      <label class="field">
+        <span class="label">Website</span>
+        <input name="url" placeholder="linear.app" autocomplete="off" inputmode="url" spellcheck="false">
+      </label>
+      <details class="paste">
+        <summary>Or paste HTML</summary>
+        <label class="field">
+          <span class="label">HTML</span>
+          <textarea name="html" rows="4" spellcheck="false" placeholder="&lt;!DOCTYPE html&gt;…"></textarea>
+        </label>
+      </details>
+      <div class="actions">
+        <button type="submit" class="go">Measure the slop</button>
+      </div>
+    </form>
+  </main>
+
+</div>
+
+<section id="result" class="stage" aria-live="polite" aria-label="Result">
+  <div class="stage-head" id="stage-head" hidden>
     <div class="scorebar" id="scorebar" hidden></div>
     <div class="status" id="status"></div>
-    <div class="preview" id="preview" hidden>
-      <iframe id="frame" title="The generated page" sandbox="allow-scripts"></iframe>
-    </div>
     <div class="tools" id="tools" hidden>
-      <button type="button" id="open">Open full page</button>
-      <button type="button" id="download">Download the HTML</button>
+      <button type="button" id="toggle-checks" aria-controls="checks" aria-expanded="false" hidden>See all checks</button>
+      <button type="button" id="open">Open full screen</button>
+      <button type="button" id="download">Download the slop</button>
     </div>
-    <details class="checks" id="checks" hidden>
-      <summary id="checks-summary">All checks</summary>
+  </div>
+  <div class="stage-body">
+    <div class="idle" id="idle">
+      <p class="idle-big">No slop yet.</p>
+    </div>
+    <iframe id="frame" title="The generated slop" sandbox="allow-scripts" hidden></iframe>
+    <div class="checks" id="checks" hidden>
       <div id="checks-list"></div>
-    </details>
-  </section>
-</main>
-
-<footer class="foot">
-  <p>Pages are written by Claude Haiku and scored by the same script the skill uses. Each visitor can make a few pages a day.</p>
-</footer>
+    </div>
+  </div>
+</section>
 
 <script type="module" src="app.mjs"></script>
 </body>
