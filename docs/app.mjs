@@ -188,10 +188,15 @@ const resetResult = () => {
   for (const id of ["scorebar", "tools", "toggle-checks", "toggle-compare", "share", "bench"]) $(id).hidden = true;
   setCompare(false);
   $("compare-img").removeAttribute("src");
+  clearTimeout(swapTimer);
   renderSeq++;
   pendingIdx = -1;
   current = { html: "", name: "slop.html", shareId: null, meta: null };
-  for (const f of frames) f.removeAttribute("srcdoc");
+  for (const f of frames) {
+    f.dataset.seq = "";
+    f.dataset.loadedSeq = "";
+    f.removeAttribute("srcdoc");
+  }
   setView("idle");
   setStatus("");
 };
@@ -544,6 +549,7 @@ const frames = [frontFrame, backFrame];
 let activeIdx = 0;
 let pendingIdx = -1;
 let renderSeq = 0;
+let swapTimer = 0;
 let current = { html: "", name: "slop.html", shareId: null, meta: null };
 let lastRestore = 0;
 
@@ -556,26 +562,36 @@ function syncFrames() {
       return;
     }
     f.hidden = !(isActive || isPending);
-    f.style.visibility = isActive ? "visible" : "hidden";
+    f.style.visibility = "visible";
     f.style.zIndex = isActive ? "1" : "0";
     f.style.pointerEvents = isActive ? "auto" : "none";
   });
 }
 
+function commitSwap(i, seq) {
+  if (i !== pendingIdx || seq !== renderSeq) return;
+  clearTimeout(swapTimer);
+  activeIdx = i;
+  pendingIdx = -1;
+  syncFrames();
+}
+
 // Swap the back buffer in once painted; if the active frame ever navigates unexpectedly, restore the slop.
 frames.forEach((f, i) => {
   f.addEventListener("load", () => {
-    if (i === pendingIdx && Number(f.dataset.seq) === renderSeq) {
-      activeIdx = i;
-      pendingIdx = -1;
-      syncFrames();
+    const seq = Number(f.dataset.seq || 0);
+    // First load for this render sequence (may arrive after the 250 ms fallback swap if external fonts are slow).
+    if (seq && Number(f.dataset.loadedSeq || 0) !== seq) {
+      f.dataset.loadedSeq = String(seq);
+      commitSwap(i, seq);
       return;
     }
     if (i !== activeIdx || !current.html || Date.now() - lastRestore < 500) return;
     lastRestore = Date.now();
-    const seq = ++renderSeq;
+    const nextSeq = ++renderSeq;
     pendingIdx = i;
-    f.dataset.seq = String(seq);
+    f.dataset.seq = String(nextSeq);
+    f.dataset.loadedSeq = "";
     f.srcdoc = previewHtml(current.html);
   });
 });
@@ -583,13 +599,19 @@ frames.forEach((f, i) => {
 function showPage(html, name, { streaming = false, meta = null, shareId = null } = {}) {
   if (streaming && pendingIdx !== -1) return;
   current = { html, name, shareId: streaming ? null : shareId, meta: streaming ? null : meta };
-  const target = streaming || frames[activeIdx].hasAttribute("srcdoc") ? 1 - activeIdx : activeIdx;
+  // Never hide the very first frame behind a blank iframe; double-buffer only once a frame is already on screen.
+  const hasVisibleFrame = frames[activeIdx].hasAttribute("srcdoc");
+  const target = hasVisibleFrame ? 1 - activeIdx : activeIdx;
   const seq = ++renderSeq;
+  clearTimeout(swapTimer);
   pendingIdx = target;
   frames[target].dataset.seq = String(seq);
+  frames[target].dataset.loadedSeq = "";
   if ($("checks").hidden) setView("frame");
   else syncFrames();
   frames[target].srcdoc = previewHtml(html);
+  // Don't wait forever if an external font @import stalls window.onload (e.g. Brave Shields / slow network).
+  swapTimer = setTimeout(() => commitSwap(target, seq), 250);
   if (!streaming) {
     $("tools").hidden = false;
     $("open").hidden = $("download").hidden = $("share").hidden = false;
