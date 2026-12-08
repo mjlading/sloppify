@@ -355,6 +355,7 @@ async function generate(form) {
   const target = readTarget(form);
   const goal = goalFor(target);
   const flavor = form.querySelector('input[name="flavor"]:checked').value;
+  const speed = form.querySelector('input[name="speed"]:checked')?.value || "fast";
   const subject = form.elements.subject?.value.trim() ?? "";
   const url = form.elements.url?.value.trim() ?? "";
   const name = mode === "remake" ? `${slug(url)}-sloppified.html` : `${slug(subject) || "slop-page"}.html`;
@@ -369,18 +370,18 @@ async function generate(form) {
   let page;
   for (let attempt = 1; attempt <= 2; attempt++) {
     let lastPreview = 0;
-    const text = await streamPage({ mode, subject, url, flavor, target, retry }, ({ phase, message, text }) => {
+    const text = await streamPage({ mode, subject, url, flavor, target, speed, retry }, ({ phase, message, text }) => {
       const secs = Math.round((Date.now() - started) / 1000);
       const again = attempt > 1 ? ", take two" : "";
       if (phase === "writing") {
-        setStatus(`Claude is generating slop${again}: ${(text.length / 1024).toFixed(0)} KB so far, ${secs} s.`);
-        // Show the page filling in, a couple of times a second at most.
-        if (Date.now() - lastPreview > 2500 && /<body/i.test(text)) {
+        setStatus(`Generating slop${again}: ${(text.length / 1024).toFixed(0)} KB so far, ${secs} s.`);
+        // Show the page filling in smoothly as tokens stream.
+        if (Date.now() - lastPreview > 800 && /<body/i.test(text)) {
           lastPreview = Date.now();
           showPage(inlineKit(previewable(text), { css, js }), name);
         }
       } else {
-        const said = { reading: message, thinking: "Claude is planning the slop" }[phase] ?? message;
+        const said = { reading: message, thinking: message || "Planning the slop" }[phase] ?? message;
         setStatus(`${said}${again}…`);
       }
     });

@@ -12,7 +12,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { fetchText, normalizeTarget } from "../../../skills/sloppify/scripts/lib/fetch-page.mjs";
 import { formatGrab, grabPage } from "../../../skills/sloppify/scripts/lib/grab-core.mjs";
 import { stylesheetHrefs } from "../../../skills/sloppify/scripts/lib/slop-core.mjs";
-import { FLAVORS, SYSTEM_PROMPT, userMessage } from "./prompt.mjs";
+import { FAST_SYSTEM_PROMPT, FLAVORS, SYSTEM_PROMPT, userMessage } from "./prompt.mjs";
 import MOCK_PAGE from "../../../docs/demo/index.html";
 
 const json = (body, status = 200, headers = {}) =>
@@ -87,11 +87,26 @@ async function fetchPage(url) {
   return { url: page.url, html: page.text, css, cssFailures };
 }
 
+// Block major EU/global consent management scripts and hide inline cookie modals before taking a screenshot,
+// so remaking a site like finn.no captures the actual page instead of a GDPR overlay.
+const CMP_REJECT_PATTERNS = [
+  "/.*(sourcepoint|privacy-mgmt|onetrust|cookielaw|cookiebot|didomi|quantcast|trustarc|usercentrics|cookieyes|consentmanager).*/i",
+];
+const HIDE_COOKIES_CSS = `
+[id*="cookie" i],[class*="cookie" i],[id*="consent" i],[class*="consent" i],
+[id*="sp_message" i],[class*="sp_message" i],[id*="onetrust" i],[id*="didomi" i],
+[id*="CybotCookiebot" i],[class*="qc-cmp" i],[class*="cmp-container" i],
+[aria-label*="cookie" i],[aria-label*="consent" i],[role="dialog"][aria-modal="true"] {
+  display: none !important; visibility: hidden !important; opacity: 0 !important; pointer-events: none !important;
+}
+html, body { overflow: auto !important; position: static !important; filter: none !important; }
+`;
+
 // Best-effort screenshot of a public page via Cloudflare Browser Run, cached in KV for 1 hour so
 // retries and repeat remakes don't re-spend the Free plan's 10 min/day browser budget.
 async function captureScreenshot(env, url) {
   if (!env.BROWSER?.quickAction) return null;
-  const cacheKey = `shot:${url.href}`;
+  const cacheKey = `shot2:${url.href}`;
   if (env.LIMITS) {
     try {
       const cached = await env.LIMITS.get(cacheKey);
@@ -104,7 +119,10 @@ async function captureScreenshot(env, url) {
     const capture = env.BROWSER.quickAction("screenshot", {
       url: url.href,
       viewport: { width: 1280, height: 800 },
-      gotoOptions: { waitUntil: "networkidle2", timeout: 8000 },
+      gotoOptions: { waitUntil: "domcontentloaded", timeout: 8000 },
+      waitForTimeout: 600,
+      rejectRequestPattern: CMP_REJECT_PATTERNS,
+      addStyleTag: [{ content: HIDE_COOKIES_CSS }],
       screenshotOptions: { type: "jpeg", quality: 75, encoding: "base64" },
       bestAttempt: true,
     }).catch(() => null);
@@ -171,6 +189,7 @@ function readGenerateBody(body) {
   if (!mode) return { error: "Unknown mode." };
   const flavor = body.flavor === "auto" || FLAVORS.includes(body.flavor) ? body.flavor : "auto";
   const target = TARGETS.test(String(body.target)) ? String(body.target) : "default";
+  const speed = body?.speed === "slow" ? "slow" : "fast";
   const subject = typeof body.subject === "string" ? body.subject.replace(/\s+/g, " ").trim().slice(0, 160) : "";
   if (mode === "create" && !subject) return { error: "Name something to ruin first." };
   let retry;
@@ -181,7 +200,7 @@ function readGenerateBody(body) {
       checks: body.retry.checks.filter((c) => typeof c === "string").slice(0, 48).map((c) => c.slice(0, 200)),
     };
   }
-  return { mode, flavor, target, subject, url: body.url, retry };
+  return { mode, flavor, target, speed, subject, url: body.url, retry };
 }
 
 // For local development without an API key (MOCK=1 in .dev.vars): replays the KnitFlow demo, without its
@@ -214,9 +233,67 @@ function mockStream() {
   });
 }
 
+// Stream Cerebras's OpenAI-compatible response as the same Anthropic-shaped SSE events docs/app.mjs reads.
+// Returns false if Cerebras rejects the request before streaming (e.g. out of credit), so we can fall back to Claude.
+async function streamCerebras(env, textPrompt, screenshot, writer, encoder) {
+  const userContent = screenshot
+    ? [
+        { type: "image_url", image_url: { url: `data:${screenshot.mediaType};base64,${screenshot.data}` } },
+        { type: "text", text: textPrompt },
+      ]
+    : textPrompt;
+  const res = await fetch("https://api.cerebras.ai/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${env.CEREBRAS_API_KEY}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      model: env.FAST_MODEL || "qwen-3.8-27b",
+      stream: true,
+      temperature: 0.7,
+      max_completion_tokens: 16384,
+      reasoning_effort: "none",
+      messages: [
+        { role: "system", content: FAST_SYSTEM_PROMPT },
+        { role: "user", content: userContent },
+      ],
+    }),
+  });
+  if (!res.ok || !res.body) return false;
+
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buf = "";
+  let finishReason = null;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += value;
+    let cut;
+    while ((cut = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, cut).trim();
+      buf = buf.slice(cut + 1);
+      if (!line.startsWith("data: ") || line === "data: [DONE]") continue;
+      const chunk = JSON.parse(line.slice(6));
+      const choice = chunk.choices?.[0];
+      if (choice?.finish_reason) finishReason = choice.finish_reason;
+      const text = choice?.delta?.content;
+      if (text) {
+        await writer.write(
+          encoder.encode(`event: content_block_delta\ndata: ${JSON.stringify({ type: "content_block_delta", delta: { type: "text_delta", text } })}\n\n`),
+        );
+      }
+    }
+  }
+  const stop_reason = finishReason === "length" ? "max_tokens" : "end_turn";
+  await writer.write(encoder.encode(`event: message_delta\ndata: ${JSON.stringify({ type: "message_delta", delta: { stop_reason } })}\n\n`));
+  await writer.write(encoder.encode(`event: message_stop\ndata: {"type":"message_stop"}\n\n`));
+  await writer.close();
+  return true;
+}
+
 // The response is a server-sent event stream: a few "sloppify" events of our own (status, errors), then
-// Claude's own stream passed through byte for byte. Parsing it here would spend the Worker's small CPU
-// budget on every token, so the browser parses it instead.
+// the model's stream. Instant mode runs on Cerebras (~2,400 tok/s) with automatic fallback to Claude Haiku.
 function generate(env, params) {
   const encoder = new TextEncoder();
   const { readable, writable } = new TransformStream();
@@ -247,16 +324,27 @@ function generate(env, params) {
           throw pageResult.reason;
         }
       }
-      await send({ type: "status", phase: "thinking", message: "Claude is planning the page" });
+      const useFast = params.speed === "fast" && Boolean(env.CEREBRAS_API_KEY);
+      await send({
+        type: "status",
+        phase: "thinking",
+        message: useFast ? "Extruding instant slop" : "Claude is planning the slop",
+      });
 
       if (env.MOCK === "1") {
         await writer.releaseLock();
         await mockStream().pipeTo(writable);
         return;
       }
+      const textPrompt = userMessage({ ...params, grab, hasScreenshot: Boolean(screenshot) });
+      if (useFast) {
+        const ok = await streamCerebras(env, textPrompt, screenshot, writer, encoder).catch(() => false);
+        if (ok) return;
+        if (!env.ANTHROPIC_API_KEY) throw new Error("Instant slop couldn't be reached right now. Try again in a minute.");
+        await send({ type: "status", phase: "thinking", message: "Instant slop is busy — switching to slow-cooked Claude" });
+      }
       const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
       const model = env.MODEL || "claude-haiku-5-5";
-      const textPrompt = userMessage({ ...params, grab, hasScreenshot: Boolean(screenshot) });
       const content = screenshot
         ? [
             { type: "image", source: { type: "base64", media_type: screenshot.mediaType, data: screenshot.data } },
@@ -300,7 +388,7 @@ function generate(env, params) {
 }
 
 async function handleGenerate(request, env, ctx, cors) {
-  if (!env.ANTHROPIC_API_KEY) return json({ error: "The tool isn't set up with an API key yet." }, 503, cors);
+  if (!env.ANTHROPIC_API_KEY && !env.CEREBRAS_API_KEY) return json({ error: "The tool isn't set up with an API key yet." }, 503, cors);
   let body;
   try {
     body = await request.json();

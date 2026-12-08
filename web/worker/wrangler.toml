@@ -10,7 +10,8 @@ rules = [{ type = "Text", globs = ["**/*.md", "**/*.css", "**/*.html"], fallthro
 # Pages that may call this API from a browser.
 ALLOWED_ORIGINS = "https://mjlading.github.io,http://127.0.0.1:8770,http://localhost:8770"
 MODEL = "claude-haiku-5-5"
-EFFORT = "medium"
+EFFORT = "low"
+FAST_MODEL = "qwen-3.8-27b"
 # Generations per visitor per day, and for everyone together per day.
 DAILY_PER_IP = "12"
 DAILY_TOTAL = "150"
