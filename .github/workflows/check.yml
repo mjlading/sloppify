@@ -18,4 +18,6 @@ jobs:
         run: node web/sync-site.mjs --check
       # The demo page is the scorer's reference for maximum slop.
       - name: the demo still scores 100%
-        run: node skills/sloppify/scripts/slop-score.mjs docs/demo/index.html --target 100 | tee score.txt && grep -q "Slop score: 100%" score.txt
+        run: |
+          node skills/sloppify/scripts/slop-score.mjs docs/demo/index.html --target 100 | tee score.txt
+          grep -q "Slop score: 100%" score.txt
