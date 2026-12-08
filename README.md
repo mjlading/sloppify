@@ -85,7 +85,7 @@ For pages that render with JavaScript, save the page from your browser and score
 
 ## Guardrails
 
-Only invented companies and people, readable text, and respect for `prefers-reduced-motion`.
+Readable text and respect for `prefers-reduced-motion`.
 The copy checks draw on Wikipedia's [Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing).
 
 ## License

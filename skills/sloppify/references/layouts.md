@@ -105,7 +105,7 @@ Score it with `--kind app`.
 ## Sign-in screen
 
 A split screen: the left half is a gradient panel with orbs, the logo, a testimonial and "Join 10,000+ teams"; the right half is a glass card with "Welcome back 👋", inputs with a violet focus glow, a gradient "Sign in ✨" button, a "Continue with SSO" button, and "Don't have an account? Sign up for free".
-It is a mockup: no form action and no real identity-provider logos.
+It is a mockup: no form action.
 
 Score it with `--kind app`.
 
