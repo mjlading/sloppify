@@ -819,9 +819,9 @@ for (const btn of prismButtons) {
   const echoC = document.createElement("span"); echoC.className = "prism-echo echo-c";
   const echoM = document.createElement("span"); echoM.className = "prism-echo echo-m";
   const echoY = document.createElement("span"); echoY.className = "prism-echo echo-y";
-  const sheen = document.createElement("span"); sheen.className = "prism-sheen";
+  const face = document.createElement("span"); face.className = "prism-face";
   const label = document.createElement("span"); label.className = "prism-label"; label.textContent = text;
-  btn.append(echoC, echoM, echoY, sheen, label);
+  btn.append(echoC, echoM, echoY, face, label);
 
   const st = { btn, echoC, echoM, echoY, hovering: false, tx: 0, ty: 0, sx: 0, sy: 0, lastClickX: 0, lastClickY: 0 };
   prismStates.set(btn, st);
@@ -951,9 +951,9 @@ function tickPrism() {
       st.btn.style.setProperty("--dx", dx.toFixed(3));
       st.btn.style.setProperty("--dy", dy.toFixed(3));
       const rot = (dx * 1.6).toFixed(2);
-      st.echoC.style.transform = `translate(${(-dx * 7.5 - bx * 3.5).toFixed(1)}px, ${(-dy * 5 - bx * 2.5).toFixed(1)}px) rotate(${(-rot * 0.7).toFixed(2)}deg)`;
-      st.echoM.style.transform = `translate(${(dx * 7.5 + bx * 3.5).toFixed(1)}px, ${(dy * 5 + bx * 2.5).toFixed(1)}px) rotate(${(rot * 0.7).toFixed(2)}deg)`;
-      st.echoY.style.transform = `translate(${(dy * 6.5).toFixed(1)}px, ${(-dx * 6 + bx * 3).toFixed(1)}px) rotate(${(dy * 1.4).toFixed(2)}deg)`;
+      st.echoC.style.transform = `translate(${(-dx * 8 - bx * 4).toFixed(1)}px, ${(-dy * 5.5 - bx * 3).toFixed(1)}px) rotate(${(-rot * 0.7).toFixed(2)}deg)`;
+      st.echoM.style.transform = `translate(${(dx * 8 + bx * 4).toFixed(1)}px, ${(dy * 5.5 + bx * 3).toFixed(1)}px) rotate(${(rot * 0.7).toFixed(2)}deg)`;
+      st.echoY.style.transform = `translate(${(dy * 7).toFixed(1)}px, ${(-dx * 6.5 + bx * 3.5).toFixed(1)}px) rotate(${(dy * 1.4).toFixed(2)}deg)`;
     } else if (st.echoC.style.transform) {
       st.echoC.style.transform = st.echoM.style.transform = st.echoY.style.transform = "";
       st.btn.style.setProperty("--dx", "0");
@@ -961,42 +961,53 @@ function tickPrism() {
     }
   }
 
-  // 2. Soft hover spectral mist trails.
-  for (let i = trails.length - 1; i >= 0; i--) {
-    const p = trails[i];
-    p.x += p.vx;
-    p.y += p.vy;
-    p.r += 0.65;
-    p.hue = (p.hue + 0.8) % 360;
-    p.life -= 0.022;
-    if (p.life <= 0) { trails.splice(i, 1); continue; }
-    active = true;
-    const g = pctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
-    g.addColorStop(0, `hsla(${p.hue}, 96%, 56%, ${p.life * 0.24})`);
-    g.addColorStop(1, `hsla(${p.hue}, 96%, 56%, 0)`);
-    pctx.fillStyle = g;
+  // 2 & 3. Hover spectral mist & click caustic blooms: clip OUT visible button interiors so color blooms onto white paper.
+  if (trails.length || blooms.length) {
+    pctx.save();
     pctx.beginPath();
-    pctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-    pctx.fill();
-  }
+    pctx.rect(0, 0, pw, ph);
+    for (const btn of prismButtons) {
+      const br = btn.getBoundingClientRect();
+      if (br.width && br.height) pctx.rect(br.left, br.top, br.width, br.height);
+    }
+    pctx.clip("evenodd");
 
-  // 3. Slow luminous caustic blooms on click.
-  for (let i = blooms.length - 1; i >= 0; i--) {
-    const b = blooms[i];
-    b.life -= b.speed;
-    if (b.life <= 0) { blooms.splice(i, 1); continue; }
-    active = true;
-    const ease = 1 - Math.pow(b.life, 2.4);
-    const rad = b.r + (b.maxR - b.r) * ease;
-    b.hue = (b.hue + 0.9) % 360;
-    const g = pctx.createRadialGradient(b.x, b.y, rad * 0.15, b.x, b.y, rad);
-    g.addColorStop(0, `hsla(${b.hue}, 100%, 58%, ${b.life * 0.22})`);
-    g.addColorStop(0.55, `hsla(${(b.hue + 55) % 360}, 95%, 54%, ${b.life * 0.12})`);
-    g.addColorStop(1, `hsla(${b.hue}, 100%, 58%, 0)`);
-    pctx.fillStyle = g;
-    pctx.beginPath();
-    pctx.arc(b.x, b.y, rad, 0, Math.PI * 2);
-    pctx.fill();
+    for (let i = trails.length - 1; i >= 0; i--) {
+      const p = trails[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.r += 0.7;
+      p.hue = (p.hue + 0.8) % 360;
+      p.life -= 0.022;
+      if (p.life <= 0) { trails.splice(i, 1); continue; }
+      active = true;
+      const g = pctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+      g.addColorStop(0, `hsla(${p.hue}, 96%, 54%, ${p.life * 0.34})`);
+      g.addColorStop(1, `hsla(${p.hue}, 96%, 54%, 0)`);
+      pctx.fillStyle = g;
+      pctx.beginPath();
+      pctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      pctx.fill();
+    }
+
+    for (let i = blooms.length - 1; i >= 0; i--) {
+      const b = blooms[i];
+      b.life -= b.speed;
+      if (b.life <= 0) { blooms.splice(i, 1); continue; }
+      active = true;
+      const ease = 1 - Math.pow(b.life, 2.4);
+      const rad = b.r + (b.maxR - b.r) * ease;
+      b.hue = (b.hue + 0.9) % 360;
+      const g = pctx.createRadialGradient(b.x, b.y, rad * 0.15, b.x, b.y, rad);
+      g.addColorStop(0, `hsla(${b.hue}, 100%, 56%, ${b.life * 0.28})`);
+      g.addColorStop(0.55, `hsla(${(b.hue + 55) % 360}, 95%, 52%, ${b.life * 0.14})`);
+      g.addColorStop(1, `hsla(${b.hue}, 100%, 56%, 0)`);
+      pctx.fillStyle = g;
+      pctx.beginPath();
+      pctx.arc(b.x, b.y, rad, 0, Math.PI * 2);
+      pctx.fill();
+    }
+    pctx.restore();
   }
 
   // 4. Slow, twisting 5-band optical shockwave frames in multiply overprint mode.

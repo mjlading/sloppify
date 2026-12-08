@@ -156,96 +156,110 @@ textarea { font-size: 13px; resize: vertical; font-family: ui-monospace, Consola
 .go:disabled:hover { background: var(--ink); color: var(--paper); }
 
 /* Optical Prism: stark Swiss black-and-white at rest, splitting into C/M/Y refraction on hover & click. */
-#panel-create .go, #panel-remake .go { isolation: isolate; overflow: visible; z-index: 2; }
+#panel-create .go, #panel-remake .go {
+  background: transparent;
+  overflow: visible;
+  z-index: 3;
+}
 #panel-create .go .prism-label, #panel-remake .go .prism-label {
   position: relative;
   z-index: 2;
   display: inline-block;
-  transition: text-shadow 0.2s ease;
+  transition: text-shadow 0.16s ease;
 }
-.prism-echo {
-  position: absolute;
-  inset: -2px;
-  border: 2px solid transparent;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.28s ease;
-  mix-blend-mode: multiply;
-  will-change: transform, opacity;
-}
-.prism-echo.echo-c { border-color: #00d4ff; }
-.prism-echo.echo-m { border-color: #ff2e88; }
-.prism-echo.echo-y { border-color: #ffb800; }
-.prism-sheen {
+.prism-face {
   position: absolute;
   inset: 0;
+  background: var(--ink);
+  z-index: 1;
   overflow: hidden;
   pointer-events: none;
-  z-index: 1;
+  transition: background-color 0.2s ease;
 }
-.prism-sheen::before {
+.prism-face::before {
   content: "";
   position: absolute;
-  inset: -1px;
+  inset: 0;
   background: radial-gradient(
-    130px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(255, 255, 255, 0.30) 0%,
-    rgba(0, 212, 255, 0.26) 28%,
-    rgba(255, 46, 136, 0.22) 55%,
-    rgba(255, 184, 0, 0.14) 74%,
-    transparent 86%
+    125px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(0, 224, 255, 0.18) 28%,
+    rgba(255, 46, 136, 0.14) 55%,
+    transparent 78%
   );
   opacity: 0;
-  transition: opacity 0.24s ease;
+  transition: opacity 0.22s ease;
 }
 @keyframes prism-glint {
-  0% { transform: translateX(-150%) skewX(-26deg); opacity: 0; }
-  20% { opacity: 0.7; }
-  100% { transform: translateX(280%) skewX(-26deg); opacity: 0; }
+  0% { transform: translateX(-160%) skewX(-26deg); opacity: 0; }
+  20% { opacity: 0.75; }
+  100% { transform: translateX(300%) skewX(-26deg); opacity: 0; }
 }
-.prism-sheen::after {
+.prism-face::after {
   content: "";
   position: absolute;
   top: -25%;
   bottom: -25%;
   left: 0;
   width: 34%;
-  background: linear-gradient(90deg, transparent, rgba(0, 229, 255, 0.35), rgba(255, 255, 255, 0.55), rgba(255, 46, 136, 0.35), transparent);
-  transform: translateX(-150%) skewX(-26deg);
+  background: linear-gradient(90deg, transparent, rgba(0, 229, 255, 0.35), rgba(255, 255, 255, 0.6), rgba(255, 46, 136, 0.35), transparent);
+  transform: translateX(-160%) skewX(-26deg);
   opacity: 0;
 }
+.prism-echo {
+  position: absolute;
+  inset: -2px;
+  border: 2.5px solid transparent;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+  will-change: transform, opacity;
+}
+.prism-echo.echo-c { border-color: #00d4ff; }
+.prism-echo.echo-m { border-color: #ff2e88; }
+.prism-echo.echo-y { border-color: #ffb800; }
+
 #panel-create .go:hover:not(:disabled),
 #panel-remake .go:hover:not(:disabled),
 #panel-create .go:focus-visible:not(:disabled),
 #panel-remake .go:focus-visible:not(:disabled),
 #panel-create .go.breaching,
 #panel-remake .go.breaching {
-  background: #06060b;
+  background: transparent;
   color: #fff;
   transform: translateY(-2px);
 }
+#panel-create .go:hover:not(:disabled) .prism-face,
+#panel-remake .go:hover:not(:disabled) .prism-face,
+#panel-create .go:focus-visible:not(:disabled) .prism-face,
+#panel-remake .go:focus-visible:not(:disabled) .prism-face,
+#panel-create .go.breaching .prism-face,
+#panel-remake .go.breaching .prism-face { background: #06060b; }
 #panel-create .go:hover:not(:disabled) .prism-echo,
 #panel-remake .go:hover:not(:disabled) .prism-echo,
 #panel-create .go:focus-visible:not(:disabled) .prism-echo,
 #panel-remake .go:focus-visible:not(:disabled) .prism-echo,
 #panel-create .go.breaching .prism-echo,
-#panel-remake .go.breaching .prism-echo { opacity: 0.92; }
-#panel-create .go:hover:not(:disabled) .prism-sheen::before,
-#panel-remake .go:hover:not(:disabled) .prism-sheen::before,
-#panel-create .go.breaching .prism-sheen::before,
-#panel-remake .go.breaching .prism-sheen::before { opacity: 1; }
-#panel-create .go:hover:not(:disabled) .prism-sheen::after,
-#panel-remake .go:hover:not(:disabled) .prism-sheen::after { animation: prism-glint 1.05s cubic-bezier(0.22, 1, 0.36, 1); }
+#panel-remake .go.breaching .prism-echo { opacity: 0.96; }
+#panel-create .go:hover:not(:disabled) .prism-face::before,
+#panel-remake .go:hover:not(:disabled) .prism-face::before,
+#panel-create .go.breaching .prism-face::before,
+#panel-remake .go.breaching .prism-face::before { opacity: 1; }
+#panel-create .go:hover:not(:disabled) .prism-face::after,
+#panel-remake .go:hover:not(:disabled) .prism-face::after { animation: prism-glint 0.95s cubic-bezier(0.22, 1, 0.36, 1); }
 #panel-create .go:hover:not(:disabled) .prism-label,
 #panel-remake .go:hover:not(:disabled) .prism-label,
 #panel-create .go.breaching .prism-label,
 #panel-remake .go.breaching .prism-label {
   text-shadow:
-    calc(var(--dx, 0) * -2.4px) calc(var(--dy, 0) * -1.4px) 0 rgba(0, 224, 255, 0.88),
-    calc(var(--dx, 0) * 2.4px) calc(var(--dy, 0) * 1.4px) 0 rgba(255, 46, 136, 0.88);
+    calc(var(--dx, 0) * -2.6px) calc(var(--dy, 0) * -1.4px) 0 rgba(0, 228, 255, 0.92),
+    calc(var(--dx, 0) * 2.6px) calc(var(--dy, 0) * 1.4px) 0 rgba(255, 46, 136, 0.92);
 }
 #panel-create .go:active:not(:disabled),
 #panel-remake .go:active:not(:disabled) { transform: translateY(0) scale(0.97); }
+#panel-create .go:disabled,
+#panel-remake .go:disabled { background: transparent; }
 #panel-create .go.breaching:disabled,
 #panel-remake .go.breaching:disabled { opacity: 0.94; transform: none; }
 
@@ -262,7 +276,7 @@ textarea { font-size: 13px; resize: vertical; font-family: ui-monospace, Consola
   #panel-remake .go:hover:not(:disabled),
   #panel-create .go.breaching,
   #panel-remake .go.breaching { transform: none; }
-  .prism-sheen::after { animation: none !important; }
+  .prism-face::after { animation: none !important; }
   .prism-canvas { display: none; }
 }
 
