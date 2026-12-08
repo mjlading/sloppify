@@ -772,22 +772,107 @@ async function scoreSite(form) {
   setStatus(`${missed}${thinNote(score)}`.trim());
 }
 
+// ===== Slop breach hover spotlight & click burst on Make slop / Sloppify it =====
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const SLOP_COLORS = ["#8b5cf6", "#d946ef", "#ec4899", "#22d3ee", "#6366f1", "#a855f7", "#facc15"];
+const SLOP_GLYPHS = ["✦", "✨", "◆", "⚡", "★"];
+
+for (const btn of document.querySelectorAll("#panel-create .go, #panel-remake .go")) {
+  btn.addEventListener("pointermove", (e) => {
+    const r = btn.getBoundingClientRect();
+    btn.style.setProperty("--mx", `${e.clientX - r.left}px`);
+    btn.style.setProperty("--my", `${e.clientY - r.top}px`);
+  });
+}
+
+function triggerSlopBurst(btn) {
+  if (!btn || reducedMotion()) return;
+  const r = btn.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+
+  // Expanding prismatic shockwave ring matching the button's Swiss rectangle.
+  const ring = document.createElement("div");
+  ring.className = "slop-ring";
+  ring.style.left = `${r.left}px`;
+  ring.style.top = `${r.top}px`;
+  ring.style.width = `${r.width}px`;
+  ring.style.height = `${r.height}px`;
+  document.body.append(ring);
+  ring.animate(
+    [
+      { transform: "scale(1)", opacity: 0.95 },
+      { transform: "scale(1.65, 2.2)", opacity: 0 },
+    ],
+    { duration: 540, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "forwards" },
+  ).onfinish = () => ring.remove();
+
+  // High-velocity neon sparks & glyphs erupting out of the button perimeter.
+  const cx = r.left + r.width / 2;
+  const cy = r.top + r.height / 2;
+  for (let i = 0; i < 28; i++) {
+    const el = document.createElement("span");
+    el.className = "slop-spark";
+    const color = SLOP_COLORS[i % SLOP_COLORS.length];
+    const isGlyph = i % 3 === 0;
+    const x0 = r.left + Math.random() * r.width;
+    const y0 = r.top + Math.random() * r.height;
+    el.style.left = `${x0}px`;
+    el.style.top = `${y0}px`;
+    if (isGlyph) {
+      el.textContent = SLOP_GLYPHS[i % SLOP_GLYPHS.length];
+      el.style.color = color;
+      el.style.fontSize = `${11 + Math.random() * 10}px`;
+      el.style.textShadow = `0 0 10px ${color}`;
+    } else {
+      const w = 5 + Math.random() * 8;
+      const h = i % 2 === 0 ? w : 3 + Math.random() * 3;
+      el.style.width = `${w}px`;
+      el.style.height = `${h}px`;
+      el.style.background = color;
+      el.style.boxShadow = `0 0 10px ${color}`;
+    }
+    document.body.append(el);
+    const angle = Math.atan2(y0 - cy, x0 - cx) + (Math.random() - 0.5) * 0.9;
+    const dist = 55 + Math.random() * 135;
+    const dx = Math.cos(angle) * dist;
+    const dy = Math.sin(angle) * dist + 22;
+    const rot = (Math.random() - 0.5) * 420;
+    el.animate(
+      [
+        { transform: "translate(-50%, -50%) scale(0.5) rotate(0deg)", opacity: 1 },
+        { transform: `translate(calc(-50% + ${dx * 0.65}px), calc(-50% + ${dy * 0.55}px)) scale(1.1) rotate(${rot * 0.5}deg)`, opacity: 1, offset: 0.45 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.2) rotate(${rot}deg)`, opacity: 0 },
+      ],
+      { duration: 540 + Math.random() * 360, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "forwards" },
+    ).onfinish = () => el.remove();
+  }
+}
+
 for (const form of document.querySelectorAll("form.panel")) {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    const activeBtn = form.querySelector(".go");
+    const isSlopBuild = form.dataset.mode !== "score";
+    if (isSlopBuild) {
+      triggerSlopBurst(activeBtn);
+      activeBtn?.classList.add("breaching");
+    }
     const buttons = document.querySelectorAll(".go");
     buttons.forEach((b) => (b.disabled = true));
     resetResult();
     // On a desktop the stage is already on screen; on a phone it is below the form.
     if (!matchMedia("(min-width: 900px)").matches) {
-      $("result").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+      $("result").scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
     }
     try {
       await (form.dataset.mode === "score" ? scoreSite(form) : generate(form));
     } catch (err) {
       setStatus(err.message === "Failed to fetch" ? "The slop factory couldn't be reached. Check your connection and try again." : err.message, true);
     } finally {
-      buttons.forEach((b) => (b.disabled = false));
+      buttons.forEach((b) => {
+        b.disabled = false;
+        b.classList.remove("breaching");
+      });
     }
   });
 }
