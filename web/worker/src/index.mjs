@@ -182,7 +182,7 @@ function generate(env, params) {
         return;
       }
       const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
-      const model = env.MODEL || "claude-sonnet-5-5";
+      const model = env.MODEL || "claude-haiku-5-5";
       const body = {
         model,
         max_tokens: 32000,
