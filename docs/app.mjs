@@ -118,6 +118,8 @@ $("toggle-checks").addEventListener("click", () => setView($("checks").hidden ? 
 
 const resetResult = () => {
   for (const id of ["scorebar", "tools", "toggle-checks"]) $(id).hidden = true;
+  current = { html: "", name: "slop.html" };
+  expectLoad = false;
   $("frame").removeAttribute("srcdoc");
   setView("idle");
   setStatus("");
@@ -286,10 +288,48 @@ function showChecks(score) {
   $("toggle-checks").textContent = checksLabel;
 }
 
+// Injected into the preview iframe only (not downloads), so links or forms inside generated slop can never
+// navigate the preview away — e.g. to this tool itself via srcdoc's inherited base URL.
+const PREVIEW_GUARD = `<script>(()=>{
+addEventListener("click",e=>{
+const a=e.target.closest?.("a[href],area[href]");
+if(!a)return;
+e.preventDefault();
+const h=a.getAttribute("href").trim();
+if(h.length>1&&h.startsWith("#")){
+let id=h.slice(1);
+try{id=decodeURIComponent(id);}catch{}
+(document.getElementById(id)||document.getElementsByName(id)[0])?.scrollIntoView({behavior:"smooth"});
+}
+},true);
+addEventListener("submit",e=>e.preventDefault(),true);
+})();</script>`;
+
+const previewHtml = (html) =>
+  html.includes('<meta charset="UTF-8">')
+    ? html.replace('<meta charset="UTF-8">', () => `<meta charset="UTF-8">\n${PREVIEW_GUARD}`)
+    : `${PREVIEW_GUARD}\n${html}`;
+
 let current = { html: "", name: "slop.html" };
+let expectLoad = false;
+let lastRestore = 0;
+
+// Safety net: if generated JS still navigates the iframe (e.g. location.href or location.reload), restore the slop.
+$("frame").addEventListener("load", () => {
+  if (expectLoad) {
+    expectLoad = false;
+    return;
+  }
+  if (!current.html || Date.now() - lastRestore < 500) return;
+  lastRestore = Date.now();
+  expectLoad = true;
+  $("frame").srcdoc = previewHtml(current.html);
+});
+
 function showPage(html, name) {
   current = { html, name };
-  $("frame").srcdoc = html;
+  expectLoad = true;
+  $("frame").srcdoc = previewHtml(html);
   if ($("checks").hidden) setView("frame");
   $("tools").hidden = false;
   $("open").hidden = $("download").hidden = false;
