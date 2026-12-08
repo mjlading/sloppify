@@ -82,6 +82,21 @@ for (const n of document.querySelectorAll('input[name="exact"]')) {
   n.addEventListener("focus", () => (n.closest("label").querySelector('input[type="radio"]').checked = true));
 }
 
+// Pre-warm the Browser Run screenshot + page grab on "Sloppify a site" once the visitor pastes a URL or
+// clicks away to pick options — $0 LLM cost, shaves ~3–4 s off the remake.
+const warmed = new Set();
+const warmUrl = (raw) => {
+  const clean = raw.trim().replace(/^https?:\/\//i, "").toLowerCase();
+  if (!/^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/.*)?$/.test(clean) || warmed.has(clean)) return;
+  warmed.add(clean);
+  fetch(`${API}/api/warm?url=${encodeURIComponent(raw.trim())}`).catch(() => {});
+};
+const remakeUrl = document.querySelector('#panel-remake input[name="url"]');
+if (remakeUrl) {
+  remakeUrl.addEventListener("blur", () => warmUrl(remakeUrl.value));
+  remakeUrl.addEventListener("paste", () => setTimeout(() => warmUrl(remakeUrl.value), 50));
+}
+
 // ===== Shared pieces =====
 let kit;
 const loadKit = async () =>

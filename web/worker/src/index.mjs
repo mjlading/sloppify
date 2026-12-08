@@ -2,7 +2,8 @@
 // from the skill's files, fetches public pages, and enforces the limits that keep the key's spend bounded.
 //
 //   GET  /api/page?url=...  -> { url, html, css: [...], cssFailures: [...] }   a page and its stylesheets
-//   POST /api/generate      -> a server-sent event stream while Claude writes the page
+//   GET  /api/warm?url=...  -> { ok: true }                                   pre-warms screenshot + grab in KV
+//   POST /api/generate      -> a server-sent event stream while the model writes the page
 //        { mode: "create" | "remake", subject?, url?, flavor, target, retry? }
 //
 // Scoring and inlining the kit run in the visitor's browser, so this Worker stays within the Free plan.
@@ -163,6 +164,40 @@ async function captureScreenshot(env, url) {
   }
 }
 
+// Fetch and format a public page's grab outline, cached in KV for 1 hour so pre-warming and retries skip re-fetching.
+async function captureGrab(env, url) {
+  const cacheKey = `grab:${url.href}`;
+  if (env.LIMITS) {
+    try {
+      const cached = await env.LIMITS.get(cacheKey);
+      if (cached) return cached;
+    } catch {
+      // Ignore KV read errors and fetch live.
+    }
+  }
+  const page = await fetchText(url.href, { timeoutMs: 12000, maxBytes: 2_000_000 });
+  const grab = formatGrab(grabPage(page.text), { target: url.href, finalUrl: page.url }).slice(0, 12000);
+  if (env.LIMITS && grab) {
+    try {
+      await env.LIMITS.put(cacheKey, grab, { expirationTtl: 60 * 60 });
+    } catch {
+      // Non-fatal: still return the grab.
+    }
+  }
+  return grab;
+}
+
+async function handleWarm(request, env, ctx, cors) {
+  const url = publicUrl(new URL(request.url).searchParams.get("url"));
+  if (!url) return json({ ok: false }, 400, cors);
+  if (env.FETCH_BURST) {
+    const { success } = await env.FETCH_BURST.limit({ key: request.headers.get("cf-connecting-ip") || "unknown" });
+    if (!success) return json({ ok: false }, 429, cors);
+  }
+  ctx.waitUntil(Promise.allSettled([captureGrab(env, url), captureScreenshot(env, url)]));
+  return json({ ok: true }, 202, cors);
+}
+
 async function handlePage(request, env, cors) {
   const url = publicUrl(new URL(request.url).searchParams.get("url"));
   if (!url) return json({ error: "Give a public website address, such as stripe.com." }, 400, cors);
@@ -308,20 +343,19 @@ function generate(env, params) {
         const url = publicUrl(params.url);
         if (!url) throw new Error("Give a public website address, such as stripe.com.");
         await send({ type: "status", phase: "reading", message: `Reading ${url.hostname}` });
-        const [pageResult, shotResult] = await Promise.allSettled([
-          fetchText(url.href, { timeoutMs: 12000, maxBytes: 2_000_000 }),
+        const [grabResult, shotResult] = await Promise.allSettled([
+          captureGrab(env, url),
           captureScreenshot(env, url),
         ]);
         screenshot = shotResult.status === "fulfilled" ? shotResult.value : null;
-        if (pageResult.status === "fulfilled") {
-          const page = pageResult.value;
-          grab = formatGrab(grabPage(page.text), { target: url.href, finalUrl: page.url }).slice(0, 12000);
+        if (grabResult.status === "fulfilled") {
+          grab = grabResult.value;
           params.url = url.href;
         } else if (screenshot) {
           // Raw fetch was blocked, but the headless browser captured the page: remake from the screenshot.
           params.url = url.href;
         } else {
-          throw pageResult.reason;
+          throw grabResult.reason;
         }
       }
       const useFast = params.speed === "fast" && Boolean(env.CEREBRAS_API_KEY);
@@ -412,6 +446,7 @@ export default {
     const { pathname } = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (pathname === "/api/page" && request.method === "GET") return handlePage(request, env, cors);
+    if (pathname === "/api/warm" && request.method === "GET") return handleWarm(request, env, ctx, cors);
     if (pathname === "/api/generate" && request.method === "POST") return handleGenerate(request, env, ctx, cors);
     if (pathname === "/") return new Response("sloppify API. The tool lives at https://mjlading.github.io/sloppify/\n");
     return json({ error: "Not found." }, 404, cors);
