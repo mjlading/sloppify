@@ -43,6 +43,8 @@ Every use of the skill, of any kind, ends with the slop score (see "The slop sco
    If the user named no subject, invent a pointless AI startup with the name generator in `references/copy.md`.
    If they named one (a bakery, a todo app, their grandma's book club), slop-ify it anyway: the bakery becomes "AI-native artisanal sourdough, reimagined for the modern era".
    The more mundane the subject, the funnier the result, so lean in.
+   When the user names a thing rather than a page about it ("horse tinder", "a todo app", "a dashboard for my plants"), build the thing itself in slop style, not a landing page that sells it: a mobile app screen for an app, a dashboard for anything with numbers, with its core interaction working.
+   A landing page is for a business, a service or a launch, or when the user asks for one.
    Pick the flavor as described in "Flavors"; with no hint from the user, use classic.
    Pick the slop target as described in "The slop target"; with no hint from the user, it is 50% or more.
 2. **Read the references you need.**

@@ -91,8 +91,13 @@ Score it with `--kind email`.
 
 ## Mobile app screen
 
-A 390x844 phone frame with rounded corners and a notch, centered on a gradient backdrop:
-an onboarding illustration of a floating 3D gradient blob, a "Hey there 👋" greeting, glass cards, a full-width gradient "Get Started" button, and a frosted bottom tab bar with emoji icons and a glowing active state.
+A 390x844 phone frame with rounded corners and a notch, centered on a gradient backdrop with orbs, showing the app's main screen doing its actual job, not an onboarding screen:
+a dating app shows the swipe deck, a todo app the list, a weather app today's forecast, a fitness app the workout in progress.
+Size the content to fit inside the phone, so nothing gets cut off, and build any deck of swipe cards with the kit's `.card-stack` (the last child is the top card), so the cards behind it never show through.
+Make that core interaction work with a few lines of inline JavaScript (cards that swipe or fly off on ❌ and 💖, items that check off, tabs that switch), because a slop app that actually works is funnier than a picture of one.
+Then dress it in every app tell: a "Hey Alex 👋" greeting, glass cards, gradient avatars, a "✨ AI match score: 98%" chip on everything, a full-width gradient button, toasts and confetti on every action, and a frosted bottom tab bar with emoji icons and a glowing active state.
+The phone is the page: it sits in the first screenful with no marketing hero, headline or sections above or below it.
+On a wide screen, float two or three glass badges beside the phone ("🔥 10K+ swipes today", "⭐ 4.9 App Store"), positioned relative to the phone so they stay fully on screen, and hide them on narrow screens.
 
 Score it with `--kind app`.
 

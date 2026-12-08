@@ -30,6 +30,7 @@ On claude.ai, zip that folder and upload it under Customize → Skills, with cod
 
 ```
 Make an AI slop landing page for my grandma's book club
+Make horse tinder as AI slop
 Sloppify a pricing page for a todo app, terminal flavor
 Make the sloppiest possible README for a CLI that renames files
 /sloppify stripe.com

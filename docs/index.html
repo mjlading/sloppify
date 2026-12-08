@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>sloppify: make AI slop on purpose</title>
-<meta name="description" content="Make an AI-slop landing page, turn any website into slop, or measure how sloppy a site already is.">
+<meta name="description" content="Make anything as AI slop, turn any website into slop, or measure how sloppy a site already is.">
 <meta property="og:title" content="sloppify">
-<meta property="og:description" content="Make an AI-slop landing page, turn any website into slop, or measure how sloppy a site already is.">
+<meta property="og:description" content="Make anything as AI slop, turn any website into slop, or measure how sloppy a site already is.">
 <meta property="og:url" content="https://mjlading.github.io/sloppify/">
 <meta property="og:image" content="https://mjlading.github.io/sloppify/og.jpg">
 <meta name="sloppify-api" content="https://sloppify.sloppify-worker.workers.dev">
@@ -31,16 +31,16 @@
 
 <main>
   <div class="modes" role="tablist" aria-label="What to do">
-    <button role="tab" id="tab-create" aria-controls="panel-create" aria-selected="true">Make a page</button>
+    <button role="tab" id="tab-create" aria-controls="panel-create" aria-selected="true">Make something</button>
     <button role="tab" id="tab-remake" aria-controls="panel-remake" aria-selected="false" tabindex="-1">Sloppify a site</button>
     <button role="tab" id="tab-score" aria-controls="panel-score" aria-selected="false" tabindex="-1">Score a site</button>
   </div>
 
   <form id="panel-create" class="panel" role="tabpanel" aria-labelledby="tab-create" data-mode="create">
-    <p class="panel-intro">Describe anything, and Claude writes a landing page for it in full AI-slop style.</p>
+    <p class="panel-intro">Describe anything, and Claude builds it in full AI-slop style: an app, a dashboard or a landing page, whatever fits.</p>
     <label class="field">
-      <span class="label">What is it for?</span>
-      <input name="subject" maxlength="160" placeholder="My grandma's book club" autocomplete="off">
+      <span class="label">What should it be?</span>
+      <input name="subject" maxlength="160" placeholder="Horse tinder" autocomplete="off">
       <span class="hint">Leave it empty to get an invented AI startup.</span>
     </label>
     <fieldset class="field">
@@ -62,7 +62,7 @@
       </div>
     </fieldset>
     <div class="actions">
-      <button type="submit" class="go">Make the page</button>
+      <button type="submit" class="go">Make it</button>
       <span class="hint">Takes about a minute.</span>
     </div>
   </form>

@@ -15,7 +15,9 @@
  *               .accent-stripe (lazy 4px left border), .gradient-border (rotating rainbow conic border),
  *               .icon-tile (emoji in gradient tile), .popular (scaled tier) + .popular-badge,
  *               .check-list (draws a ✅ before each <li> itself: write the items without one)
- *   Grids       .grid-2, .grid-3, .grid-4, .bento + .span-2, .split (two columns, text + visual)
+ *   Apps        .card-stack > cards (swipe deck: the LAST child is the top card and the only one showing its
+ *               content, the two behind it are solid offset shapes; remove the last child to reveal the next)
+ *   Grids      .grid-2, .grid-3, .grid-4, .bento + .span-2, .split (two columns, text + visual)
  *   Hero bits   .mockup + .mockup-bar (three empty <span>s become the dots) + .mockup-body, .fake-line, .fake-bars > span (style="--h:60%"),
  *               .blob (3D gradient sphere), .avatar, .avatar-stack, .stars, .float
  *   Sections    .marquee > .marquee-track > items (auto-duplicated for a seamless loop),
@@ -416,6 +418,20 @@ img, svg { max-width: 100%; }
 }
 .check-list { list-style: none; padding: 0; margin: 24px 0; display: grid; gap: 12px; color: var(--text-soft); text-align: left; }
 .check-list li::before { content: "✅"; margin-right: 10px; }
+
+/* ===== Apps: a swipe deck =====
+   Glass is see-through, so stacked glass cards would show each other's text. Every card in the stack is
+   solid, only the top (last) card shows its content, and the two behind it peek out as plain shapes. */
+.card-stack { display: grid; isolation: isolate; }
+.card-stack > * {
+  grid-area: 1 / 1;
+  background: var(--card-solid);
+  transition: transform 0.4s var(--ease-bounce), opacity 0.3s var(--ease);
+}
+.card-stack > :not(:last-child) > * { visibility: hidden; }
+.card-stack > :nth-last-child(2) { transform: translateY(12px) scale(0.95); opacity: 0.75; }
+.card-stack > :nth-last-child(3) { transform: translateY(24px) scale(0.9); opacity: 0.45; }
+.card-stack > :nth-last-child(n + 4) { opacity: 0; }
 
 /* ===== Hero bits ===== */
 .mockup {

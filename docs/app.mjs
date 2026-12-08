@@ -136,6 +136,14 @@ async function streamPage(body, onProgress) {
   return text;
 }
 
+// The page says what it is (a landing page, an app screen...), so it is scored against that kind's checks.
+const PAGE_KINDS = ["landing", "app", "dashboard", "deck"];
+const pageKind = (html) => {
+  const kind = html.match(/<meta\s+name=["']sloppify-kind["']\s+content=["']([a-z]+)["']/i)?.[1]?.toLowerCase();
+  return PAGE_KINDS.includes(kind) ? kind : "landing";
+};
+const KIND_NAMES = { landing: "landing page", app: "app screen", dashboard: "dashboard", deck: "slide deck" };
+
 // Claude is asked for the document alone; this trims anything around it, just in case.
 const extractHtml = (text) => {
   const start = text.search(/<!DOCTYPE html|<html[\s>]/i);
@@ -208,7 +216,8 @@ function showChecks(score) {
     list.append(section);
   }
   const present = score.audit ? score.inFull : score.passed;
-  $("checks-summary").textContent = `${present} of ${score.total} tells ${score.audit ? "found" : "present"}: see all checks`;
+  const asKind = score.audit ? "" : ` for a ${KIND_NAMES[score.kind] ?? score.kind}`;
+  $("checks-summary").textContent = `${present} of ${score.total} tells ${score.audit ? "found" : "present"}${asKind}: see all checks`;
   $("checks").hidden = false;
 }
 
@@ -269,7 +278,7 @@ async function generate(form) {
       }
     });
     page = inlineKit(extractHtml(text), { css, js });
-    score = scorePage({ html: page, kind: "landing", goal });
+    score = scorePage({ html: page, kind: pageKind(page), goal });
     if (onTarget(score) || attempt === 2) break;
     // One more try, telling Claude exactly which checks to fix.
     const short = score.pct < goal.pct;
