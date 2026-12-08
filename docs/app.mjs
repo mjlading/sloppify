@@ -556,14 +556,17 @@ let lastRestore = 0;
 function syncFrames() {
   frames.forEach((f, i) => {
     const isActive = i === activeIdx;
-    const isPending = i === pendingIdx;
+    const isPending = i === pendingIdx && !isActive;
     if (stageView !== "frame") {
       f.hidden = true;
       return;
     }
     f.hidden = !(isActive || isPending);
     f.style.visibility = "visible";
-    f.style.zIndex = isActive ? "1" : "0";
+    // Keep the pending buffer ON TOP at opacity 0 (never occluded behind an opaque iframe) so Chromium's
+    // OOPIF occlusion culling never skips painting its GPU surface.
+    f.style.zIndex = isPending ? "2" : isActive ? "1" : "0";
+    f.style.opacity = isActive ? "1" : "0";
     f.style.pointerEvents = isActive ? "auto" : "none";
   });
 }
@@ -574,6 +577,10 @@ function commitSwap(i, seq) {
   activeIdx = i;
   pendingIdx = -1;
   syncFrames();
+  // Nudge compositor on next frame so Brave/Chromium always presents the swapped OOPIF surface.
+  requestAnimationFrame(() => {
+    frames[activeIdx].style.transform = "translateZ(0)";
+  });
 }
 
 // Swap the back buffer in once painted; if the active frame ever navigates unexpectedly, restore the slop.
