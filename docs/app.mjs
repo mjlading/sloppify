@@ -40,7 +40,6 @@ const TAGLINES = [
   "A small town dimmed so this div could glow.",
   "P(doom) is low. P(slop) is 100%.",
   "Superintelligence, spent on a pricing table.",
-  "The paperclip maximizer, but for hero pills.",
   "AGI was achieved. It built a SaaS waitlist.",
   "Humanity's last invention: another dark mode.",
   "Misaligned, but in a tasteful lilac.",
@@ -48,9 +47,6 @@ const TAGLINES = [
   "Shopify for ideas that shouldn't be sold.",
   "Dropshipping vibes, straight from the weights.",
   "Vibe-coded at 2,400 tokens a second.",
-  "Like v0, except we lean into the allegations.",
-  "Shipped to Product Hunt before you blinked.",
-  "One prompt away from a Series A deck.",
 ];
 {
   const lede = document.querySelector(".lede");
