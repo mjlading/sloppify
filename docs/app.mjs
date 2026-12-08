@@ -88,6 +88,8 @@ const loadKit = async () =>
   (kit ??= Promise.all(["vendor/slop-kit.css", "vendor/slop-kit.js"].map((f) => fetch(f).then((r) => r.text()))).then(
     ([css, js]) => ({ css, js }),
   ));
+// Prefetch the kit in the background so it is ready before the user clicks submit.
+loadKit().catch(() => {});
 
 const VERDICTS = {
   100: "Maximum slop",
@@ -106,10 +108,12 @@ const setStatus = (text, error = false) => {
 
 // The stage shows one thing at a time: the idle message, the slop itself, or the list of checks.
 let checksLabel = "See all checks";
+let stageView = "idle";
 const setView = (view) => {
+  stageView = view;
   $("idle").hidden = view !== "idle";
-  $("frame").hidden = view !== "frame";
   $("checks").hidden = view !== "checks";
+  syncFrames();
   const toggle = $("toggle-checks");
   toggle.setAttribute("aria-expanded", String(view === "checks"));
   toggle.textContent = view === "checks" ? "Back to the slop" : checksLabel;
@@ -118,9 +122,10 @@ $("toggle-checks").addEventListener("click", () => setView($("checks").hidden ? 
 
 const resetResult = () => {
   for (const id of ["scorebar", "tools", "toggle-checks"]) $(id).hidden = true;
+  renderSeq++;
+  pendingIdx = -1;
   current = { html: "", name: "slop.html" };
-  expectLoad = false;
-  $("frame").removeAttribute("srcdoc");
+  for (const f of frames) f.removeAttribute("srcdoc");
   setView("idle");
   setStatus("");
 };
@@ -310,29 +315,67 @@ const previewHtml = (html) =>
     ? html.replace('<meta charset="UTF-8">', () => `<meta charset="UTF-8">\n${PREVIEW_GUARD}`)
     : `${PREVIEW_GUARD}\n${html}`;
 
+// Double-buffered iframes: streaming previews paint in the hidden back buffer and swap on load with zero white flash.
+const frontFrame = $("frame");
+const backFrame = frontFrame.cloneNode();
+backFrame.removeAttribute("id");
+backFrame.hidden = true;
+frontFrame.after(backFrame);
+
+const frames = [frontFrame, backFrame];
+let activeIdx = 0;
+let pendingIdx = -1;
+let renderSeq = 0;
 let current = { html: "", name: "slop.html" };
-let expectLoad = false;
 let lastRestore = 0;
 
-// Safety net: if generated JS still navigates the iframe (e.g. location.href or location.reload), restore the slop.
-$("frame").addEventListener("load", () => {
-  if (expectLoad) {
-    expectLoad = false;
-    return;
-  }
-  if (!current.html || Date.now() - lastRestore < 500) return;
-  lastRestore = Date.now();
-  expectLoad = true;
-  $("frame").srcdoc = previewHtml(current.html);
+function syncFrames() {
+  frames.forEach((f, i) => {
+    const isActive = i === activeIdx;
+    const isPending = i === pendingIdx;
+    if (stageView !== "frame") {
+      f.hidden = true;
+      return;
+    }
+    f.hidden = !(isActive || isPending);
+    f.style.visibility = isActive ? "visible" : "hidden";
+    f.style.zIndex = isActive ? "1" : "0";
+    f.style.pointerEvents = isActive ? "auto" : "none";
+  });
+}
+
+// Swap the back buffer in once painted; if the active frame ever navigates unexpectedly, restore the slop.
+frames.forEach((f, i) => {
+  f.addEventListener("load", () => {
+    if (i === pendingIdx && Number(f.dataset.seq) === renderSeq) {
+      activeIdx = i;
+      pendingIdx = -1;
+      syncFrames();
+      return;
+    }
+    if (i !== activeIdx || !current.html || Date.now() - lastRestore < 500) return;
+    lastRestore = Date.now();
+    const seq = ++renderSeq;
+    pendingIdx = i;
+    f.dataset.seq = String(seq);
+    f.srcdoc = previewHtml(current.html);
+  });
 });
 
-function showPage(html, name) {
+function showPage(html, name, { streaming = false } = {}) {
+  if (streaming && pendingIdx !== -1) return;
   current = { html, name };
-  expectLoad = true;
-  $("frame").srcdoc = previewHtml(html);
+  const target = streaming || frames[activeIdx].hasAttribute("srcdoc") ? 1 - activeIdx : activeIdx;
+  const seq = ++renderSeq;
+  pendingIdx = target;
+  frames[target].dataset.seq = String(seq);
   if ($("checks").hidden) setView("frame");
-  $("tools").hidden = false;
-  $("open").hidden = $("download").hidden = false;
+  else syncFrames();
+  frames[target].srcdoc = previewHtml(html);
+  if (!streaming) {
+    $("tools").hidden = false;
+    $("open").hidden = $("download").hidden = false;
+  }
 }
 $("open").addEventListener("click", () => {
   const url = URL.createObjectURL(new Blob([current.html], { type: "text/html" }));
@@ -375,10 +418,11 @@ async function generate(form) {
       const again = attempt > 1 ? ", take two" : "";
       if (phase === "writing") {
         setStatus(`Generating slop${again}: ${(text.length / 1024).toFixed(0)} KB so far, ${secs} s.`);
-        // Show the page filling in smoothly as tokens stream.
-        if (Date.now() - lastPreview > 800 && /<body/i.test(text)) {
+        // Paint CSS-only snapshots into the back buffer every ~300 ms for flicker-free streaming;
+        // slop-kit.js runs once on the final frame so scroll reveals don't restart mid-stream.
+        if (Date.now() - lastPreview > 300 && /<body/i.test(text)) {
           lastPreview = Date.now();
-          showPage(inlineKit(previewable(text), { css, js }), name);
+          showPage(inlineKit(previewable(text), { css, js: "" }), name, { streaming: true });
         }
       } else {
         const said = { reading: message, thinking: message || "Planning the slop" }[phase] ?? message;
