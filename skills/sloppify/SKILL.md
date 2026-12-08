@@ -1,6 +1,6 @@
 ---
 name: sloppify
-description: Deliberately produce the most exaggerated, maximalist "AI slop" design possible - purple gradients, gradient headline text, glassmorphism, glowing blurred orbs, sparkle emojis as icons, fake "10K+ users" stats, five-star testimonials from Sarah Johnson (CEO at TechCorp), buzzword copy that says nothing, and hover-lift-glow on everything - in a classic, editorial, terminal or light flavor, and measure the slop score of any page. Use this skill whenever the user asks for AI slop, slop-maxxing, the "sloppiest possible" version of something, a parody of AI-generated, vibe-coded or generic SaaS design, something that "looks like ChatGPT made it", or examples of bad AI design, even if they never say "slop". Also use it to remake an existing website as slop when the user gives a domain or URL to sloppify, such as "/sloppify stripe.com", "sloppify example.org" or "make my site sloppy": it reads that site's first page and rebuilds it as slop. The user can set how sloppy the result is with a percentage ("40% slop"); by default it aims for 75% or more. Also use it when the user asks how sloppy, generic or AI-looking an existing website, page, README or design is, or wants a slop score or slop audit of a domain, URL or file. Covers landing pages, dashboards, slide decks, READMEs, logos, emails and app screens. Not for making genuinely good design.
+description: Deliberately produce the most exaggerated, maximalist "AI slop" design possible - purple gradients, gradient headline text, glassmorphism, glowing blurred orbs, sparkle emojis as icons, fake "10K+ users" stats, five-star testimonials from Sarah Johnson (CEO at TechCorp), buzzword copy that says nothing, and hover-lift-glow on everything - in a classic, editorial, terminal or light flavor, and measure the slop score of any page. Use this skill whenever the user asks for AI slop, slop-maxxing, the "sloppiest possible" version of something, a parody of AI-generated, vibe-coded or generic SaaS design, something that "looks like ChatGPT made it", or examples of bad AI design, even if they never say "slop". Also use it to remake an existing website as slop when the user gives a domain or URL to sloppify, such as "/sloppify stripe.com", "sloppify example.org" or "make my site sloppy": it reads that site's first page and rebuilds it as slop. The user can set how sloppy the result is with a percentage ("40% slop"); by default it aims for 50% or more. Also use it when the user asks how sloppy, generic or AI-looking an existing website, page, README or design is, or wants a slop score or slop audit of a domain, URL or file. Covers landing pages, dashboards, slide decks, READMEs, logos, emails and app screens. Not for making genuinely good design.
 ---
 
 # Sloppify
@@ -44,7 +44,7 @@ Every use of the skill, of any kind, ends with the slop score (see "The slop sco
    If they named one (a bakery, a todo app, their grandma's book club), slop-ify it anyway: the bakery becomes "AI-native artisanal sourdough, reimagined for the modern era".
    The more mundane the subject, the funnier the result, so lean in.
    Pick the flavor as described in "Flavors"; with no hint from the user, use classic.
-   Pick the slop target as described in "The slop target"; with no hint from the user, it is 75% or more.
+   Pick the slop target as described in "The slop target"; with no hint from the user, it is 50% or more.
 2. **Read the references you need.**
    - `references/visual.md`: palette, gradients, glass, orbs, glow, type, second-wave tells, icons, motion, corner widgets, flavors, and a Tailwind translation table. Read it for every visual artifact.
    - `references/copy.md`: the lexicon, sentence patterns, encyclopedic puffery, hedging, formatting habits, chatbot residue, headline formulas, fake stats, testimonials, section copy, and the in-character delivery message. Read it for anything with words.
@@ -56,7 +56,7 @@ Every use of the skill, of any kind, ends with the slop score (see "The slop sco
    The kit is the floor, not the ceiling: add your own extra gradients, orbs, emoji and animation on top.
    Inside an existing React, Vue or Tailwind codebase, skip the kit and write the same thing as Tailwind class soup (see the translation table in `references/visual.md`); it is even more authentic.
 4. **Score it against the target.**
-   Run `node <skill-dir>/scripts/slop-score.mjs <file> --target <target>` on HTML, JSX, Markdown or SVG output, for example `--target 75+`.
+   Run `node <skill-dir>/scripts/slop-score.mjs <file> --target <target>` on HTML, JSX, Markdown or SVG output, for example `--target 50+`.
    It infers the artifact kind from the extension; pass `--kind landing|dashboard|deck|email|app|readme|logo` when it guesses wrong.
    It prints every slop check with a count, its goal, and a hint for each one you missed, then a 🎯 line saying whether the page is on target, then the score line.
    If the 🎯 line says short or over, adjust and rerun; as soon as it says reached, stop.
@@ -85,14 +85,14 @@ The user decides how sloppy the result is; the target only applies to builds and
 
 | The user says | Target | Pass to the scorer |
 |---|---|---|
-| nothing about the amount | 75% or more (CERTIFIED SLOP or better) | `--target 75+` |
+| nothing about the amount | 50% or more (SLOPPY or better) | `--target 50+` |
 | "maximum", "sloppiest possible", "max slop", "slop-maxxing", "100%" | every check (MAXIMUM SLOP) | `--target 100` |
 | a number: "40% slop", "make it 60% sloppy", `/sloppify stripe.com 60%` | that number, within 5 points | `--target 40` |
 | "subtle", "realistic", "believable" | 35%, within 5 points | `--target 35` |
 
-With the default, a first draft that follows the checklist usually lands far above 75%, and that is fine: deliver it without polishing toward 100%.
+With the default, a first draft that follows the checklist usually lands far above 50%, and that is fine: deliver it without polishing toward 100%.
 "Within 5 points" means a target of 40% is reached anywhere from 35% to 45%.
-For a target below 75%, build with fewer tells from the start instead of building everything and deleting (see "Dialing it down").
+When the user names a target below 75%, build with fewer tells from the start instead of building everything and deleting (see "Dialing it down").
 If the user named a target, mention it in the delivery ("🎯 Target: 60%").
 
 ## Flavors
@@ -161,7 +161,7 @@ A short request such as "score stripe.com" or "how sloppy is example.org?" is al
 3. Report out of character: no "Certainly! 🚀" bit, because the user wants a real answer.
    Give the three to five biggest tells with their quoted evidence and, if the user wants less slop, the concrete change that would remove each one.
    Present the score as resemblance to the generic AI look, not as a verdict on quality or on who made the page: people invented every one of these tells, and a page can score high and still be good.
-   As a rough calibration from December 2026: example.com scored 0%, Hacker News 2%, gov.uk 9%, polished developer-tool sites such as Linear, Stripe, Cursor and Vercel 18% to 31%, and a page built with this skill 75% to 100%.
+   As a rough calibration from December 2026: example.com scored 0%, Hacker News 2%, gov.uk 9%, polished developer-tool sites such as Linear, Stripe, Cursor and Vercel 18% to 31%, and a page built with this skill 50% to 100%.
 4. End with the score line, like every other use.
 
 For both remakes and audits, fetch only URLs the user gave you or asked you to check, and never send the user's own files anywhere.
@@ -218,7 +218,7 @@ The scorer checks most of these automatically, but not all of them.
 
 ## Dialing it down
 
-The default style is full exaggeration, scored against 75% or more.
+The default style is full exaggeration, scored against 50% or more.
 For a lower target, and for "subtle", "realistic" or "believable" slop (for example to teach people to spot it), stop stacking: plausible copy, a few cards, no confetti.
 That version should be indistinguishable from a real first-draft AI page, which is its own kind of joke.
 
@@ -235,7 +235,7 @@ These rules cut time without cutting the result; follow them every time.
 - **Ask nothing.** Pick the subject, flavor and target from the request and the defaults above, and start.
 - **Read once, read little.** Read `references/visual.md` and `references/copy.md` once each, only the section of `references/layouts.md` for your artifact, and only the class index (first 60 lines) of `assets/slop-kit.css`; never read the kit's CSS or JS beyond that.
 - **Let the kit do the work.** Compose from kit classes and `data-` hooks, and add only the CSS the kit lacks; hand-writing what the kit already has is the slowest path there is.
-- **Hit the checklist in the first draft.** Write the whole page in one go, with every checklist item the target calls for, so the first score is already on target (for targets under 75%, start as "Dialing it down" says).
+- **Hit the checklist in the first draft.** Write the whole page in one go, with every checklist item the target calls for, so the first score is already on target (for a target the user named under 75%, start as "Dialing it down" says).
 - **Score at most three times** (a remake's "before" audit does not count). The default target usually passes on the first score; if a rerun is needed, fix every ❌ line the target needs in one edit, not one line at a time.
 - **Check the page only with a browser you already have.** Do not start servers or install anything just to look at it; if no browser is at hand, skip the look.
 - **Write one file.** The page itself, nothing else: no notes, no copies, no screenshots unless asked.
