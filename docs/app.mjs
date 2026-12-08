@@ -47,6 +47,16 @@ const TAGLINES = [
   "Shopify for ideas that shouldn't be sold.",
   "Dropshipping vibes, straight from the weights.",
   "Vibe-coded at 2,400 tokens a second.",
+  "Trained on the whole internet. Kept the worst.",
+  "What if every website looked like a vape?",
+  "Made with love, by a matrix multiplication.",
+  "Dead internet theory, now interactive.",
+  "A monument to nobody asking for this.",
+  "Your designer just felt a chill.",
+  "The uncanny valley, with border-radius: 24px.",
+  "Now with 0% human fingerprints.",
+  "If a LinkedIn post were a CSS file.",
+  "We gave a billion-dollar chip a box shadow.",
 ];
 {
   const lede = document.querySelector(".lede");
