@@ -1,6 +1,6 @@
 ---
 name: sloppify
-description: Deliberately produce the most exaggerated, maximalist "AI slop" design possible - purple gradients, gradient headline text, glassmorphism, glowing blurred orbs, sparkle emojis as icons, fake "10K+ users" stats, five-star testimonials from Sarah Johnson (CEO at TechCorp), buzzword copy that says nothing, and hover-lift-glow on everything - in a classic, editorial, terminal or light flavor, and measure the slop score of any page. Use this skill whenever the user asks for AI slop, slop-maxxing, the "sloppiest possible" version of something, a parody of AI-generated, vibe-coded or generic SaaS design, something that "looks like ChatGPT made it", or examples of bad AI design, even if they never say "slop". Also use it when the user asks how sloppy, generic or AI-looking an existing website, page, README or design is, or wants a slop score or slop audit of a domain, URL or file. Covers landing pages, dashboards, slide decks, READMEs, logos, emails and app screens. Not for making genuinely good design.
+description: Deliberately produce the most exaggerated, maximalist "AI slop" design possible - purple gradients, gradient headline text, glassmorphism, glowing blurred orbs, sparkle emojis as icons, fake "10K+ users" stats, five-star testimonials from Sarah Johnson (CEO at TechCorp), buzzword copy that says nothing, and hover-lift-glow on everything - in a classic, editorial, terminal or light flavor, and measure the slop score of any page. Use this skill whenever the user asks for AI slop, slop-maxxing, the "sloppiest possible" version of something, a parody of AI-generated, vibe-coded or generic SaaS design, something that "looks like ChatGPT made it", or examples of bad AI design, even if they never say "slop". Also use it to remake an existing website as slop when the user gives a domain or URL to sloppify, such as "/sloppify stripe.com", "sloppify example.org" or "make my site sloppy": it reads that site's first page and rebuilds it as slop. The user can set how sloppy the result is with a percentage ("40% slop"); by default it aims for 75% or more. Also use it when the user asks how sloppy, generic or AI-looking an existing website, page, README or design is, or wants a slop score or slop audit of a domain, URL or file. Covers landing pages, dashboards, slide decks, READMEs, logos, emails and app screens. Not for making genuinely good design.
 ---
 
 # Sloppify
@@ -10,11 +10,16 @@ The target is not "ugly" and not "broken".
 Real AI slop is glossy, confident, technically competent and completely generic: it looks expensive and says nothing.
 When building, your job is to take every one of those tells, turn each one up to 11, and stack all of them in a single artifact until the result is unmistakable, funny, and still renders flawlessly.
 
-The skill has two jobs:
+The skill has three jobs:
 - **Build** (the usual one): make a new artifact as sloppy as possible, in the flavor the user picks. Follow the workflow below.
+- **Remake**: take the first page of an existing site and rebuild it as slop. See "Sloppifying an existing site".
 - **Audit**: measure how sloppy an existing site, page or README is, honestly and out of character. See "Auditing an existing page".
 
-Every use of the skill, of either kind, ends with the slop score (see "The slop score").
+Remake and audit both start from a real site, so tell them apart by the verb.
+"/sloppify stripe.com", "sloppify example.org" or "make my site sloppy" is a remake: the user wants a new page.
+"Score stripe.com", "audit example.org" or "how sloppy is my site?" is an audit: the user wants a number.
+
+Every use of the skill, of any kind, ends with the slop score (see "The slop score").
 
 ## The three laws of slop
 
@@ -39,6 +44,7 @@ Every use of the skill, of either kind, ends with the slop score (see "The slop 
    If they named one (a bakery, a todo app, their grandma's book club), slop-ify it anyway: the bakery becomes "AI-native artisanal sourdough, reimagined for the modern era".
    The more mundane the subject, the funnier the result, so lean in.
    Pick the flavor as described in "Flavors"; with no hint from the user, use classic.
+   Pick the slop target as described in "The slop target"; with no hint from the user, it is 75% or more.
 2. **Read the references you need.**
    - `references/visual.md`: palette, gradients, glass, orbs, glow, type, second-wave tells, icons, motion, corner widgets, flavors, and a Tailwind translation table. Read it for every visual artifact.
    - `references/copy.md`: the lexicon, sentence patterns, encyclopedic puffery, hedging, formatting habits, chatbot residue, headline formulas, fake stats, testimonials, section copy, and the in-character delivery message. Read it for anything with words.
@@ -49,12 +55,12 @@ Every use of the skill, of either kind, ends with the slop score (see "The slop 
    Then run `node <skill-dir>/scripts/inline-kit.mjs <page.html>` to inline the kit's CSS and JS, so the page ships as one self-contained file, the way slop always does.
    The kit is the floor, not the ceiling: add your own extra gradients, orbs, emoji and animation on top.
    Inside an existing React, Vue or Tailwind codebase, skip the kit and write the same thing as Tailwind class soup (see the translation table in `references/visual.md`); it is even more authentic.
-4. **Score it and keep going.**
-   Run `node <skill-dir>/scripts/slop-score.mjs <file>` on HTML, JSX, Markdown or SVG output.
+4. **Score it against the target.**
+   Run `node <skill-dir>/scripts/slop-score.mjs <file> --target <target>` on HTML, JSX, Markdown or SVG output, for example `--target 75+`.
    It infers the artifact kind from the extension; pass `--kind landing|dashboard|deck|email|app|readme|logo` when it guesses wrong.
-   It prints every slop check with a count, its target, and a hint for each one you missed, then the score line.
-   Add slop and rerun until the score line says **MAXIMUM SLOP**.
-   Then look at the result in a browser if you can, and fix anything that is genuinely broken (overflow, overlapping text, console errors), because law 1 says slop always looks finished.
+   It prints every slop check with a count, its goal, and a hint for each one you missed, then a 🎯 line saying whether the page is on target, then the score line.
+   If the 🎯 line says short or over, adjust and rerun; as soon as it says reached, stop.
+   Then look at the result in a browser if you have one at hand, and fix anything that is genuinely broken (overflow, overlapping text, console errors), because law 1 says slop always looks finished.
 5. **Deliver it in character.**
    Open your reply the way an over-eager assistant would: "Certainly! 🚀 I've created a stunning, modern, and fully responsive..." followed by a short emoji bullet list of bold-labeled "key features".
    Close the bit with "I hope this helps! Would you like me to...?", and make the offer include the other flavors (the template is at the end of `references/copy.md`).
@@ -73,6 +79,22 @@ Never estimate or invent a score.
 If the artifact is in a format the scorer cannot read (an image, a .pptx, a Figma frame), end with "No slop score: the scorer reads HTML, JSX, Markdown and SVG." instead.
 If the scorer printed a warning (few words read, stylesheets it could not fetch), keep the warning in your reply too, because the score undercounts.
 
+## The slop target
+
+The user decides how sloppy the result is; the target only applies to builds and remakes, never to audits.
+
+| The user says | Target | Pass to the scorer |
+|---|---|---|
+| nothing about the amount | 75% or more (CERTIFIED SLOP or better) | `--target 75+` |
+| "maximum", "sloppiest possible", "max slop", "slop-maxxing", "100%" | every check (MAXIMUM SLOP) | `--target 100` |
+| a number: "40% slop", "make it 60% sloppy", `/sloppify stripe.com 60%` | that number, within 5 points | `--target 40` |
+| "subtle", "realistic", "believable" | 35%, within 5 points | `--target 35` |
+
+With the default, a first draft that follows the checklist usually lands far above 75%, and that is fine: deliver it without polishing toward 100%.
+"Within 5 points" means a target of 40% is reached anywhere from 35% to 45%.
+For a target below 75%, build with fewer tells from the start instead of building everything and deleting (see "Dialing it down").
+If the user named a target, mention it in the delivery ("🎯 Target: 60%").
+
 ## Flavors
 
 Slop comes in waves, and the user gets to choose one.
@@ -89,13 +111,46 @@ If the user names a flavor or a look, use it; if the subject obviously calls for
 Either way, offer the other flavors in your closing question, so the user knows they can switch with one sentence.
 Every page built on the kit also gets a "🎨 Flavor" pill in the bottom-left corner that cycles through all four flavors live, so tell the user they can click it to preview the others.
 A link can also open the page in any flavor, such as `page.html?flavor=terminal`, which is handy when the user wants to share one.
-A flavor changes the paint, never the slop density: every flavor still has the orbs, the glass, the emoji and the copy, and still has to reach MAXIMUM SLOP.
+A flavor changes the paint, never the slop density: every flavor still has the orbs, the glass, the emoji and the copy, and is scored against the same target.
 The values for each are in `references/visual.md`.
+
+## Sloppifying an existing site
+
+Use this when the user gives a domain, URL or saved page to sloppify, for example `/sloppify stripe.com`.
+Run it right away, without asking anything first.
+Only the page the user named is remade (for a bare domain, its home page); never crawl further.
+
+1. **Grab the page.**
+   Run `node <skill-dir>/scripts/grab-page.mjs <domain, URL or file>`.
+   It prints the page's title, name and description, its nav labels, every heading in reading order with the text under it, the calls to action, the image alt text and the footer.
+   When the meta description and the body disagree (an old version number, a stale figure), trust the body: meta descriptions are often years out of date.
+   Image alt text can be decoration or in-jokes rather than content; use it only when it clearly describes the product.
+   If it warns that only a few words came back and the page looks fuller in a browser, ask the user to save it with "Save as: Webpage, Complete" and give you the .html file, then grab that.
+2. **Score the original.**
+   Run `node <skill-dir>/scripts/slop-score.mjs <same target> --audit` and keep its percentage: it is the "before" number.
+3. **Map the page onto the slop blueprint.**
+   The joke lands when the visitor can still tell which site it was, so the real content stays visible under the slop: never write a generic page that merely borrows the name.
+   Where the site and the landing blueprint in `references/layouts.md` disagree, these rules decide:
+   - **Name and nav:** the site's name and its real nav labels (up to five, so the nav stays on one line) win over the blueprint's "Features, Pricing, Testimonials, FAQ"; give each label an emoji, and end the nav with "Log in" and a gradient pill named after the site's own main call to action.
+   - **Headline:** take the site's main pitch (its H1; else the tagline in its title; else its meta description) and keep its key words inside a formula from `references/copy.md`, so "Financial infrastructure for the internet" becomes "Financial Infrastructure, Reimagined. ✨".
+   - **Section order:** the blueprint's order is the frame.
+     Each real section takes the place of its closest blueprint section: an intro becomes the hero subheadline, a product or feature list becomes the numbered glass feature cards, a quick start or how-to becomes "How it works", customers and case studies become the "Trusted by" marquee and the testimonials, plans, sponsors or donations become pricing, and docs or help become the FAQ.
+     A real section with no counterpart becomes a product deep-dive row, right after the feature cards, in the site's own order.
+     Every blueprint section still left over is added with invented slop copy.
+   - **Content:** run every real sentence through the slop machine instead of replacing it: a product list becomes six numbered cards with bold lead-ins, "Sign up" becomes "Get Started Free 🚀".
+   - **Numbers:** inflate the site's real figures into badges, cards and copy ("16k" becomes "16K+ ⭐"), but the stats row itself always holds four canonical fake stats that count up, each with `data-count` (10K+, 99.9%, 150+, 10x), because those are what the scorer counts; "24/7" cannot count up, so put it in a meta line instead.
+   - **Free and open-source sites:** pricing still has three tiers; map sponsor or donation tiers onto them if there are any, otherwise use "Free", "Pro ✨" and "Enterprise" with a "Most Popular 🔥" badge on a tier for a product that costs nothing.
+   Draw icons as emoji tiles and the product shot as a gradient mockup instead of reusing the site's images, so the file stays self-contained.
+4. **Pick the flavor from the site.**
+   Unless the user names one: a developer tool gets terminal, a bank, a government or a school gets light, a studio, a shop or a publication gets editorial, and everything else gets classic.
+5. **Build, score and deliver** exactly as in the workflow above, to the slop target, writing the file as the host name with dots turned into dashes plus `-sloppified.html` (`stripe.com` becomes `stripe-com-sloppified.html`).
+   In the delivery, put one line with the before and after just above the score line, such as "Before: 24% · After: 100%", and still end with the scorer's line for the new page.
 
 ## Auditing an existing page
 
 Use this when the user wants to know how sloppy something real is: their own site, a competitor's landing page, a page a coworker shipped, a README.
 A short request such as "score stripe.com" or "how sloppy is example.org?" is always an audit: run it right away, without asking anything first.
+"/sloppify stripe.com" is not an audit but a remake (see "Sloppifying an existing site").
 
 1. Run `node <skill-dir>/scripts/slop-score.mjs <domain, URL or file> --audit`, adding `--kind app`, `dashboard`, `email` or `readme` when it is not a landing page.
    A bare domain such as `stripe.com` or `stripe.com/pricing` is fetched over https.
@@ -106,10 +161,10 @@ A short request such as "score stripe.com" or "how sloppy is example.org?" is al
 3. Report out of character: no "Certainly! 🚀" bit, because the user wants a real answer.
    Give the three to five biggest tells with their quoted evidence and, if the user wants less slop, the concrete change that would remove each one.
    Present the score as resemblance to the generic AI look, not as a verdict on quality or on who made the page: people invented every one of these tells, and a page can score high and still be good.
-   As a rough calibration from December 2026: example.com scored 0%, Hacker News 2%, gov.uk 9%, polished developer-tool sites such as Linear, Stripe, Cursor and Vercel 18% to 31%, and a page built with this skill 100%.
+   As a rough calibration from December 2026: example.com scored 0%, Hacker News 2%, gov.uk 9%, polished developer-tool sites such as Linear, Stripe, Cursor and Vercel 18% to 31%, and a page built with this skill 75% to 100%.
 4. End with the score line, like every other use.
 
-Fetch only URLs the user gave you or asked you to check, and never send the user's own files anywhere.
+For both remakes and audits, fetch only URLs the user gave you or asked you to check, and never send the user's own files anywhere.
 
 ## The checklist
 
@@ -163,10 +218,28 @@ The scorer checks most of these automatically, but not all of them.
 
 ## Dialing it down
 
-The default is maximum exaggeration.
-If the user asks for "subtle", "realistic" or "believable" slop (for example to teach people to spot it), stop stacking: one gradient, one orb, three feature cards, plausible copy, and no confetti.
+The default style is full exaggeration, scored against 75% or more.
+For a lower target, and for "subtle", "realistic" or "believable" slop (for example to teach people to spot it), stop stacking: plausible copy, a few cards, no confetti.
 That version should be indistinguishable from a real first-draft AI page, which is its own kind of joke.
-Skip the MAXIMUM SLOP target in that mode; anything from A DASH OF SLOP to SLOPPY is right, and the reply still ends with the score line.
+
+The inlined kit alone scores about 25%, because its own CSS and JS already carry the palette, gradients, glow, radii and motion.
+- **Targets of 30% and up:** use the kit, start from a plain page on it (nav, headline, three cards, footer), then add tells from the checklist one group at a time (structure first, then copy, then extra visual and motion) until the 🎯 line says reached. Expect two scoring runs.
+- **Targets below 30%:** skip the kit and hand-write a short `<style>` with one gradient, one blurred orb and rounded cards; add tells one at a time from there.
+
+Keep the in-character delivery at every target; the bit is part of the joke even when the page is quiet.
+
+## Working fast
+
+These rules cut time without cutting the result; follow them every time.
+
+- **Ask nothing.** Pick the subject, flavor and target from the request and the defaults above, and start.
+- **Read once, read little.** Read `references/visual.md` and `references/copy.md` once each, only the section of `references/layouts.md` for your artifact, and only the class index (first 60 lines) of `assets/slop-kit.css`; never read the kit's CSS or JS beyond that.
+- **Let the kit do the work.** Compose from kit classes and `data-` hooks, and add only the CSS the kit lacks; hand-writing what the kit already has is the slowest path there is.
+- **Hit the checklist in the first draft.** Write the whole page in one go, with every checklist item the target calls for, so the first score is already on target (for targets under 75%, start as "Dialing it down" says).
+- **Score at most three times** (a remake's "before" audit does not count). The default target usually passes on the first score; if a rerun is needed, fix every ❌ line the target needs in one edit, not one line at a time.
+- **Check the page only with a browser you already have.** Do not start servers or install anything just to look at it; if no browser is at hand, skip the look.
+- **Write one file.** The page itself, nothing else: no notes, no copies, no screenshots unless asked.
+- **Keep the delivery short.** The in-character bit, where the file is, and the score line; nothing more.
 
 ## Guardrails
 

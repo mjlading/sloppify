@@ -13,9 +13,10 @@
  *   Badges      .badge-pill, .pulse-dot, .chip (small pill), .chip-up (green trend chip)
  *   Cards       .glass-card (glass + heavy shadow + glow + bouncy hover lift + pointer spotlight; nest them freely),
  *               .accent-stripe (lazy 4px left border), .gradient-border (rotating rainbow conic border),
- *               .icon-tile (emoji in gradient tile), .popular (scaled tier) + .popular-badge, .check-list
+ *               .icon-tile (emoji in gradient tile), .popular (scaled tier) + .popular-badge,
+ *               .check-list (draws a ✅ before each <li> itself: write the items without one)
  *   Grids       .grid-2, .grid-3, .grid-4, .bento + .span-2, .split (two columns, text + visual)
- *   Hero bits   .mockup + .mockup-bar (3 dots) + .mockup-body, .fake-line, .fake-bars > span (style="--h:60%"),
+ *   Hero bits   .mockup + .mockup-bar (three empty <span>s become the dots) + .mockup-body, .fake-line, .fake-bars > span (style="--h:60%"),
  *               .blob (3D gradient sphere), .avatar, .avatar-stack, .stars, .float
  *   Sections    .marquee > .marquee-track > items (auto-duplicated for a seamless loop),
  *               .stat-number, .stat-label, .step-num, .quote, .faq (on <details>), .cta-banner,
@@ -247,7 +248,7 @@ img, svg { max-width: 100%; }
 .nav-links a { transition: color 0.2s; }
 .nav-links a:hover { color: var(--text); }
 .nav .btn-slop, .nav .btn-ghost { padding: 12px 22px; font-size: 14px; }
-.logo { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+.logo { display: flex; align-items: center; gap: 10px; white-space: nowrap; flex-shrink: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
 .logo-mark {
   width: 36px;
   height: 36px;
@@ -507,7 +508,7 @@ img, svg { max-width: 100%; }
   outline: none;
   transition: border-color 0.3s, box-shadow 0.3s;
 }
-.input-slop::placeholder { color: var(--muted); opacity: .7; }
+.input-slop::placeholder { color: var(--muted); }
 .input-row { display: flex; gap: 10px; }
 .input-row .input-slop { flex: 1; width: 100%; min-width: 0; }
 .input-slop:focus { border-color: rgb(var(--accent-rgb)); box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.25), var(--glow); }

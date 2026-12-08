@@ -2,8 +2,11 @@
 // Measure how much AI slop a page contains, category by category.
 //
 // Usage: node slop-score.mjs <file, URL or bare domain> [--kind landing|dashboard|deck|email|app|readme|logo] [--audit]
+//                            [--target N | --target N+]
 //
 // Build mode (default) is for pages made with the sloppify skill: every check is listed, with a hint for each miss.
+// --target says when a build is done: "--target 60" means within 5 points of 60%, "--target 75+" means 75% or more,
+// and "--target 100" means every check. Without it, a build is done at 100%.
 // Audit mode (--audit) is for any existing site or file: it reports the slop tells it found, without hints.
 //
 // URLs are fetched together with their linked stylesheets, and local HTML files get their linked local
@@ -19,17 +22,28 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const KINDS = ["landing", "dashboard", "deck", "email", "app", "readme", "logo"];
 
-let target, kind, audit = false;
+let target, kind, goalArg, audit = false;
 const args = process.argv.slice(2);
 for (let i = 0; i < args.length; i++) {
   if (args[i] === "--kind") kind = args[++i];
   else if (args[i].startsWith("--kind=")) kind = args[i].slice(7);
   else if (args[i] === "--audit") audit = true;
+  else if (args[i] === "--target") goalArg = args[++i];
+  else if (args[i].startsWith("--target=")) goalArg = args[i].slice(9);
   else target = args[i];
 }
 if (!target) {
-  console.error(`Usage: node slop-score.mjs <file-or-url> [--kind ${KINDS.join("|")}] [--audit]`);
+  console.error(`Usage: node slop-score.mjs <file-or-url> [--kind ${KINDS.join("|")}] [--audit] [--target N | --target N+]`);
   process.exit(1);
+}
+let goal;
+if (goalArg !== undefined) {
+  const m = String(goalArg).trim().match(/^(\d{1,3})%?(\+?)$/);
+  if (!m || Number(m[1]) > 100) {
+    console.error(`Unknown target "${goalArg}". Use a percentage such as --target 60 or --target 75+.`);
+    process.exit(1);
+  }
+  goal = { pct: Number(m[1]), atLeast: m[2] === "+" || Number(m[1]) === 100 };
 }
 // A bare domain such as "stripe.com" or "example.org/pricing" means its https:// page, unless it is a local file.
 const FILE_EXTS = [".html", ".htm", ".md", ".mdx", ".markdown", ".svg", ".jsx", ".tsx", ".vue", ".svelte", ".astro"];
@@ -89,7 +103,9 @@ if (!["readme", "logo"].includes(kind)) {
 }
 
 const full = linkedCss.length ? `${page.text}\n<style data-linked-css>\n${linkedCss.join("\n")}\n</style>` : page.text;
+// Meta tags are for machines, not readers: a generator string like "v.TODO" is not a leftover placeholder.
 const authored = full
+  .replace(/<meta\b[^>]*>/gi, "")
   .replace(/<style data-slop-kit>[\s\S]*?<\/style>/g, "")
   .replace(/<script data-slop-kit>[\s\S]*?<\/script>/g, "");
 
@@ -273,7 +289,7 @@ const checks = [
   },
   {
     group: "Structure", label: "Hero badge pill", kinds: ["landing"], src: "copy", min: 1,
-    re: /Introducing|Announcing|Now with AI|\bv?\d\.0\b|\bNEW\b|\bNew!/g,
+    re: /Introducing|Announcing|Now with AI|\bv\d+\.0\b|\bNEW\b|\bNew!/g,
     hint: 'Add "✨ Introducing X 2.0 →" in a pill above the headline.',
   },
   {
@@ -501,10 +517,24 @@ const LADDER = [
   { at: 0, name: "🧍 SUSPICIOUSLY HUMAN", note: "Did you even use a gradient?" },
 ];
 const level = LADDER.find((l) => pct >= l.at);
-const note = audit || maxed ? level.note : `${total - passed} check(s) short: add slop to the ❌ lines and rerun.`;
+// A build is done when it lands on its target: every check by default, or the --target the user asked for.
+const targetNote = (() => {
+  if (audit || !goal) return undefined;
+  const label = goal.pct === 100 ? "100%" : goal.atLeast ? `${goal.pct}% or more` : `${goal.pct}% (±5)`;
+  if (pct < (goal.atLeast ? goal.pct : goal.pct - 5)) {
+    return `🎯 Target ${label}: ${(goal.atLeast ? goal.pct : goal.pct - 5) - pct} point(s) short: add slop to the ❌ lines and rerun.`;
+  }
+  if (!goal.atLeast && pct > goal.pct + 5) {
+    return `🎯 Target ${label}: ${pct - goal.pct - 5} point(s) over: take out some ✅ tells and rerun.`;
+  }
+  return `🎯 Target ${label}: reached. Done, deliver it.`;
+})();
+const note =
+  targetNote ?? (audit || maxed ? level.note : `${total - passed} check(s) short: add slop to the ❌ lines and rerun.`);
 const tally = audit ? `${inFull} of ${total} tells in full, ${traces} traces` : `${passed}/${total} checks`;
 
-const thin = HTML.includes(kind) && words < 150;
+// Only a fetched or saved page can hide text behind JavaScript; a short page you just built is simply short.
+const thin = HTML.includes(kind) && words < 150 && (isUrl || audit);
 if (thin) {
   console.log(
     `\n⚠️  Only ${words} words of visible text came back.` +
