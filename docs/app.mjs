@@ -293,29 +293,32 @@ const extractHtml = (text) => {
   return text.slice(start, end > start ? end + 7 : undefined);
 };
 
-// ===== Benchmark comparison chart (real measured sites + visitor's own local scans) =====
+// ===== Slop Seismograph (real measured sites + visitor's own local scans) =====
+// Real sites practically span 0–50%; 50–100% is pure Sloppify territory, so the seismograph gives
+// 0–50% generous vertical resolution (0–112px) and compresses 50–100% above the 50% fault line (112–158px).
 const BENCHMARKS = [
-  { label: "craigslist.org", pct: 2 },
-  { label: "wikipedia.org", pct: 6 },
-  { label: "finn.no", pct: 10 },
-  { label: "linear.app", pct: 17 },
-  { label: "stripe.com", pct: 23 },
-  { label: "shopify.com", pct: 30 },
-  { label: "replit.com", pct: 36 },
-  { label: "KnitFlow demo", pct: 100, ceiling: true },
+  { label: "paulgraham.com", short: "paulgraham", pct: 0 },
+  { label: "wikipedia.org", short: "wikipedia", pct: 6 },
+  { label: "finn.no", short: "finn.no", pct: 10 },
+  { label: "linear.app", short: "linear", pct: 17 },
+  { label: "stripe.com", short: "stripe", pct: 23 },
+  { label: "shopify.com", short: "shopify", pct: 30 },
+  { label: "replit.com", short: "replit", pct: 36 },
+  { label: "suno.com", short: "suno.com", pct: 46 },
+  { label: "KnitFlow demo", short: "KnitFlow", pct: 100, ceiling: true },
 ];
 const SCAN_STORE_KEY = "sloppify.scans.v1";
 const readScans = () => {
   try {
     const raw = JSON.parse(localStorage.getItem(SCAN_STORE_KEY) || "[]");
-    return Array.isArray(raw) ? raw.filter((s) => typeof s?.label === "string" && typeof s?.pct === "number").slice(0, 6) : [];
+    return Array.isArray(raw) ? raw.filter((s) => typeof s?.label === "string" && typeof s?.pct === "number").slice(0, 4) : [];
   } catch {
     return [];
   }
 };
 const saveScan = (label, pct) => {
   const key = label.toLowerCase();
-  const next = [{ label, pct }, ...readScans().filter((s) => s.label.toLowerCase() !== key)].slice(0, 6);
+  const next = [{ label, pct }, ...readScans().filter((s) => s.label.toLowerCase() !== key)].slice(0, 4);
   try { localStorage.setItem(SCAN_STORE_KEY, JSON.stringify(next)); } catch {}
 };
 const hostLabel = (raw) => {
@@ -325,6 +328,12 @@ const hostLabel = (raw) => {
   } catch {
     return raw.trim().slice(0, 32);
   }
+};
+const shortLabel = (label) => label.replace(/\s*\(sloppified\)$/i, " ✨").replace(/\.(com|org|app|dev|io|ai|net)$/i, "");
+const stemHeightPx = (pct) => {
+  const p = Math.max(0, Math.min(100, pct));
+  if (p <= 50) return Math.round((p / 50) * 112);
+  return Math.round(112 + ((p - 50) / 50) * 46);
 };
 
 let lastBench = null;
@@ -337,10 +346,10 @@ function renderBenchmark({ label, pct, record = false }) {
   for (const b of BENCHMARKS) byKey.set(b.label.toLowerCase(), { ...b, kind: b.ceiling ? "ceiling" : "ref" });
   for (const s of scans) {
     const k = s.label.toLowerCase();
-    byKey.set(k, { label: s.label, pct: s.pct, kind: "mine" });
+    byKey.set(k, { label: s.label, short: shortLabel(s.label), pct: s.pct, kind: "mine" });
   }
   const curKey = label.toLowerCase();
-  byKey.set(curKey, { label, pct, kind: "current" });
+  byKey.set(curKey, { label, short: shortLabel(label), pct, kind: "current" });
 
   const rows = [...byKey.values()].sort((a, b) => {
     if (a.kind === "ceiling" && b.kind !== "ceiling") return 1;
@@ -352,16 +361,16 @@ function renderBenchmark({ label, pct, record = false }) {
   const beat = refs.filter((b) => pct > b.pct).length;
   const summary =
     beat === refs.length
-      ? `Sloppier than all ${refs.length} reference sites.`
+      ? `Off the real-web chart — sloppier than all ${refs.length} reference sites.`
       : beat === 0
-        ? `Cleaner than all ${refs.length} reference sites.`
-        : `Sloppier than ${beat} of ${refs.length} reference sites.`;
+        ? `Tied with or cleaner than all ${refs.length} reference sites.`
+        : `Sloppier than ${beat} of ${refs.length} real sites.`;
 
   host.replaceChildren();
   const head = document.createElement("div");
   head.className = "bench-head";
   const h = document.createElement("h3");
-  h.textContent = "How it compares";
+  h.textContent = "Slop Seismograph";
   const sum = document.createElement("span");
   sum.className = "bench-summary";
   sum.textContent = summary;
@@ -380,27 +389,50 @@ function renderBenchmark({ label, pct, record = false }) {
     head.append(clear);
   }
 
-  const list = document.createElement("div");
-  list.className = "bench-rows";
+  const scroll = document.createElement("div");
+  scroll.className = "seismo-scroll";
+  const plot = document.createElement("div");
+  plot.className = "seismo-plot";
+  plot.style.setProperty("--cols", String(rows.length));
+
+  const fault = document.createElement("div");
+  fault.className = "seismo-fault";
+  const faultText = document.createElement("span");
+  faultText.textContent = "50% · Sloppify territory ↑";
+  fault.append(faultText);
+
+  const stems = document.createElement("div");
+  stems.className = "seismo-stems";
+  const labels = document.createElement("div");
+  labels.className = "seismo-labels";
+
   for (const r of rows) {
-    const row = document.createElement("div");
-    row.className = `bench-row ${r.kind}`;
-    const name = document.createElement("span");
-    name.className = "bench-name";
-    name.textContent = r.kind === "current" ? `▶ ${r.label}` : r.label;
-    name.title = r.label;
-    const track = document.createElement("div");
-    track.className = "bench-track";
-    const bar = document.createElement("div");
-    bar.className = "bench-bar";
-    bar.style.width = `${Math.max(0, Math.min(100, r.pct))}%`;
-    track.append(bar);
+    const col = document.createElement("div");
+    col.className = `seismo-col ${r.kind}`;
+    col.title = `${r.label} — ${r.pct}%`;
     const val = document.createElement("span");
-    val.className = "bench-pct";
+    val.className = "seismo-val";
     val.textContent = `${r.pct}%`;
-    row.append(name, track, val);
-    list.append(row);
+    const cap = document.createElement("span");
+    cap.className = "seismo-cap";
+    const stem = document.createElement("span");
+    stem.className = "seismo-stem";
+    stem.style.setProperty("--h", `${stemHeightPx(r.pct)}px`);
+    col.append(val, cap, stem);
+    stems.append(col);
+
+    const lbl = document.createElement("span");
+    lbl.className = r.kind;
+    lbl.textContent = r.short || r.label;
+    lbl.title = `${r.label} — ${r.pct}%`;
+    labels.append(lbl);
   }
+
+  const stage = document.createElement("div");
+  stage.className = "seismo-stage";
+  stage.append(fault, stems);
+  plot.append(stage, labels);
+  scroll.append(plot);
 
   const legend = document.createElement("div");
   legend.className = "bench-legend";
@@ -412,10 +444,11 @@ function renderBenchmark({ label, pct, record = false }) {
     legend.append(s);
   };
   addKey("current", "This page");
-  addKey("", "Measured benchmarks");
+  addKey("", "Real sites");
   if (hasOtherScans) addKey("mine", "Your earlier scans");
+  addKey("ceiling", "Synthetic 100%");
 
-  host.append(head, list, legend);
+  host.append(head, scroll, legend);
   host.hidden = false;
 }
 
