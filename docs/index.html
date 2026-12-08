@@ -215,6 +215,10 @@ img, svg { max-width: 100%; }
 }
 .glow-text { filter: drop-shadow(0 0 30px rgba(var(--accent-rgb), 0.55)); }
 .headline, .section-title, .lead, .section-sub, .badge-pill { text-wrap: balance; }
+@media (max-width: 520px) {
+  /* The longest typewriter word still has to fit a 320px phone. */
+  .headline { font-size: clamp(2rem, 10.5vw, 3rem); }
+}
 [data-typewriter]::after {
   content: "|";
   margin-left: 4px;
@@ -425,6 +429,10 @@ img, svg { max-width: 100%; }
 .fake-line { height: 10px; border-radius: 9999px; background: var(--line); }
 .fake-bars { display: flex; align-items: flex-end; gap: 10px; height: 160px; }
 .fake-bars > span { flex: 1; height: var(--h, 50%); border-radius: 8px 8px 4px 4px; background: linear-gradient(180deg, var(--accent-light), rgba(var(--accent-rgb), 0.15)); box-shadow: 0 0 20px -6px rgba(var(--accent-rgb), 0.8); }
+@media (max-width: 520px) {
+  .mockup-body { padding: 16px; }
+  .fake-bars { gap: 6px; height: 120px; }
+}
 .blob {
   width: 220px;
   height: 220px;
@@ -534,7 +542,9 @@ img, svg { max-width: 100%; }
   -webkit-backdrop-filter: blur(20px);
   box-shadow: var(--glow-strong);
   font-weight: 600;
-  white-space: nowrap;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  text-align: center;
   transition: translate 0.5s var(--ease), opacity 0.5s var(--ease);
 }
 .slop-toast.show { translate: -50% 0; opacity: 1; }
@@ -652,6 +662,7 @@ img, svg { max-width: 100%; }
   .fab-ai-label { display: none; }
   .built-with, .flavor-pill { font-size: 11px; }
   .flavor-pill-label { display: none; }
+  .slop-toast { padding: 12px 18px; border-radius: 20px; font-size: 14px; }
 }
 
 /* ===== Flavor: editorial (the "second wave": cream, terracotta, serif) ===== */
@@ -812,6 +823,11 @@ img, svg { max-width: 100%; }
     .mockup-side { display: none; }
     .split.flip > :first-child { order: 0; }
     .popular { scale: 1; }
+  }
+  @media (max-width: 520px) {
+    .mockup-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .mockup-kpi { padding: 10px; font-size: 11px; }
+    .mockup-kpi b { font-size: 15px; white-space: nowrap; }
   }
 </style>
 </head>
