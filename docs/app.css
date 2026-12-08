@@ -263,6 +263,52 @@ textarea { font-size: 13px; resize: vertical; font-family: ui-monospace, Consola
 
 /* The check list opens in place of the preview, and scrolls inside it. */
 .checks { position: absolute; inset: 0; overflow-y: auto; padding: 20px 24px; background: var(--paper); }
+
+/* Benchmark bar chart comparing the scanned/generated page against famous sites + local scan history. */
+.bench { margin: 0 0 20px; padding-bottom: 16px; border-bottom: 2px solid var(--ink); }
+.bench-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-bottom: 12px; }
+.bench-head h3 { margin: 0; font-size: 15px; }
+.bench-summary { font-size: 13.5px; color: var(--quiet); }
+.bench-clear {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 12.5px;
+  color: var(--quiet);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.bench-clear:hover { color: var(--ink); }
+.bench-rows { display: grid; gap: 6px; }
+.bench-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 165px) 1fr 3.4em;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+}
+.bench-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--quiet); }
+.bench-track { position: relative; height: 10px; background: var(--wash); overflow: hidden; }
+.bench-bar { height: 100%; background: #8c8c8c; min-width: 2px; }
+.bench-pct { text-align: right; font-variant-numeric: tabular-nums; color: var(--quiet); }
+.bench-row.mine .bench-name { color: var(--ink); }
+.bench-row.mine .bench-bar {
+  background: repeating-linear-gradient(-45deg, var(--ink) 0 2px, var(--paper) 2px 5px);
+  border: 1px solid var(--ink);
+}
+.bench-row.ceiling .bench-bar { background: transparent; border: 1.5px dashed #8c8c8c; }
+.bench-row.current { font-weight: 750; }
+.bench-row.current .bench-name { color: var(--ink); }
+.bench-row.current .bench-track { height: 14px; }
+.bench-row.current .bench-bar { background: var(--ink); }
+.bench-row.current .bench-pct { color: var(--paper); background: var(--ink); padding: 1px 5px; font-size: 12.5px; }
+.bench-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; font-size: 12px; color: var(--quiet); }
+.bench-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.bench-swatch { width: 12px; height: 8px; display: inline-block; background: #8c8c8c; }
+.bench-swatch.current { background: var(--ink); }
+.bench-swatch.mine { background: repeating-linear-gradient(-45deg, var(--ink) 0 2px, var(--paper) 2px 5px); border: 1px solid var(--ink); }
+
 .check-group { margin: 0 0 18px; }
 .check-group h3 { font-size: 15px; margin: 0 0 6px; }
 .check-group ul { list-style: none; margin: 0; padding: 0; columns: 2 300px; column-gap: 32px; }

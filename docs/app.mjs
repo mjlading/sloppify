@@ -185,7 +185,7 @@ const setView = (view) => {
 $("toggle-checks").addEventListener("click", () => setView($("checks").hidden ? "checks" : "frame"));
 
 const resetResult = () => {
-  for (const id of ["scorebar", "tools", "toggle-checks", "toggle-compare", "share"]) $(id).hidden = true;
+  for (const id of ["scorebar", "tools", "toggle-checks", "toggle-compare", "share", "bench"]) $(id).hidden = true;
   setCompare(false);
   $("compare-img").removeAttribute("src");
   renderSeq++;
@@ -293,8 +293,134 @@ const extractHtml = (text) => {
   return text.slice(start, end > start ? end + 7 : undefined);
 };
 
+// ===== Benchmark comparison chart (real measured sites + visitor's own local scans) =====
+const BENCHMARKS = [
+  { label: "craigslist.org", pct: 2 },
+  { label: "wikipedia.org", pct: 6 },
+  { label: "finn.no", pct: 10 },
+  { label: "linear.app", pct: 17 },
+  { label: "stripe.com", pct: 23 },
+  { label: "shopify.com", pct: 30 },
+  { label: "replit.com", pct: 36 },
+  { label: "KnitFlow demo", pct: 100, ceiling: true },
+];
+const SCAN_STORE_KEY = "sloppify.scans.v1";
+const readScans = () => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SCAN_STORE_KEY) || "[]");
+    return Array.isArray(raw) ? raw.filter((s) => typeof s?.label === "string" && typeof s?.pct === "number").slice(0, 6) : [];
+  } catch {
+    return [];
+  }
+};
+const saveScan = (label, pct) => {
+  const key = label.toLowerCase();
+  const next = [{ label, pct }, ...readScans().filter((s) => s.label.toLowerCase() !== key)].slice(0, 6);
+  try { localStorage.setItem(SCAN_STORE_KEY, JSON.stringify(next)); } catch {}
+};
+const hostLabel = (raw) => {
+  try {
+    const u = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+    return u.hostname.replace(/^www\./i, "").toLowerCase();
+  } catch {
+    return raw.trim().slice(0, 32);
+  }
+};
+
+let lastBench = null;
+function renderBenchmark({ label, pct, record = false }) {
+  if (record && label) saveScan(label, pct);
+  lastBench = { label, pct };
+  const host = $("bench");
+  const scans = readScans();
+  const byKey = new Map();
+  for (const b of BENCHMARKS) byKey.set(b.label.toLowerCase(), { ...b, kind: b.ceiling ? "ceiling" : "ref" });
+  for (const s of scans) {
+    const k = s.label.toLowerCase();
+    byKey.set(k, { label: s.label, pct: s.pct, kind: "mine" });
+  }
+  const curKey = label.toLowerCase();
+  byKey.set(curKey, { label, pct, kind: "current" });
+
+  const rows = [...byKey.values()].sort((a, b) => {
+    if (a.kind === "ceiling" && b.kind !== "ceiling") return 1;
+    if (b.kind === "ceiling" && a.kind !== "ceiling") return -1;
+    return a.pct - b.pct || a.label.localeCompare(b.label);
+  });
+
+  const refs = BENCHMARKS.filter((b) => !b.ceiling);
+  const beat = refs.filter((b) => pct > b.pct).length;
+  const summary =
+    beat === refs.length
+      ? `Sloppier than all ${refs.length} reference sites.`
+      : beat === 0
+        ? `Cleaner than all ${refs.length} reference sites.`
+        : `Sloppier than ${beat} of ${refs.length} reference sites.`;
+
+  host.replaceChildren();
+  const head = document.createElement("div");
+  head.className = "bench-head";
+  const h = document.createElement("h3");
+  h.textContent = "How it compares";
+  const sum = document.createElement("span");
+  sum.className = "bench-summary";
+  sum.textContent = summary;
+  head.append(h, sum);
+
+  const hasOtherScans = scans.some((s) => s.label.toLowerCase() !== curKey);
+  if (scans.length) {
+    const clear = document.createElement("button");
+    clear.type = "button";
+    clear.className = "bench-clear";
+    clear.textContent = "Clear your scans";
+    clear.addEventListener("click", () => {
+      try { localStorage.removeItem(SCAN_STORE_KEY); } catch {}
+      if (lastBench) renderBenchmark({ ...lastBench, record: false });
+    });
+    head.append(clear);
+  }
+
+  const list = document.createElement("div");
+  list.className = "bench-rows";
+  for (const r of rows) {
+    const row = document.createElement("div");
+    row.className = `bench-row ${r.kind}`;
+    const name = document.createElement("span");
+    name.className = "bench-name";
+    name.textContent = r.kind === "current" ? `▶ ${r.label}` : r.label;
+    name.title = r.label;
+    const track = document.createElement("div");
+    track.className = "bench-track";
+    const bar = document.createElement("div");
+    bar.className = "bench-bar";
+    bar.style.width = `${Math.max(0, Math.min(100, r.pct))}%`;
+    track.append(bar);
+    const val = document.createElement("span");
+    val.className = "bench-pct";
+    val.textContent = `${r.pct}%`;
+    row.append(name, track, val);
+    list.append(row);
+  }
+
+  const legend = document.createElement("div");
+  legend.className = "bench-legend";
+  const addKey = (cls, text) => {
+    const s = document.createElement("span");
+    const sw = document.createElement("i");
+    sw.className = `bench-swatch ${cls}`;
+    s.append(sw, document.createTextNode(text));
+    legend.append(s);
+  };
+  addKey("current", "This page");
+  addKey("", "Measured benchmarks");
+  if (hasOtherScans) addKey("mine", "Your earlier scans");
+
+  host.append(head, list, legend);
+  host.hidden = false;
+}
+
 // ===== Showing results =====
-function showScore(score, { before, beforePct, elapsedSec } = {}) {
+function showScore(score, { before, beforePct, elapsedSec, benchLabel, recordScan = false } = {}) {
   const bar = $("scorebar");
   bar.replaceChildren();
   const box = document.createElement("div");
@@ -315,6 +441,7 @@ function showScore(score, { before, beforePct, elapsedSec } = {}) {
   bar.replaceChildren(...box.childNodes);
   bar.hidden = false;
   showChecks(score);
+  if (benchLabel) renderBenchmark({ label: benchLabel, pct: score.pct, record: recordScan });
 }
 const thinNote = (score) =>
   score.thin
@@ -558,7 +685,8 @@ async function generate(form) {
     url: mode === "remake" ? url : null,
   };
   showPage(page, name, { meta });
-  showScore(score, { before: beforeScore, elapsedSec });
+  const benchLabel = mode === "remake" ? `${hostLabel(url)} (sloppified)` : subject.slice(0, 28) || "This slop";
+  showScore(score, { before: beforeScore, elapsedSec, benchLabel });
   if (mode === "remake") loadCompareShot(url);
   setStatus(onTarget(score) ? "" : `Missed the target (${describeGoal(target)}) twice, so here it is anyway.`);
 }
@@ -573,7 +701,8 @@ async function loadShared(id) {
     const data = await res.json();
     const score = scorePage({ html: data.html, kind: pageKind(data.html) });
     showPage(data.html, data.name || "slop.html", { meta: data.meta || null, shareId: id });
-    showScore(score, { beforePct: data.meta?.beforePct, elapsedSec: data.meta?.elapsedSec });
+    const benchLabel = data.meta?.url ? `${hostLabel(data.meta.url)} (sloppified)` : (data.name || "Shared slop").replace(/\.html$/i, "");
+    showScore(score, { beforePct: data.meta?.beforePct, elapsedSec: data.meta?.elapsedSec, benchLabel });
     if (data.meta?.url) loadCompareShot(data.meta.url);
     setStatus("");
   } catch (err) {
@@ -591,7 +720,7 @@ async function scoreSite(form) {
   setStatus(html ? "Measuring the pasted page…" : `Reading ${url}…`);
   const page = html ? { html, css: [] } : await fetchPage(url);
   const score = scorePage({ html: page.html, linkedCss: page.css, audit: true, fetched: true });
-  showScore(score);
+  showScore(score, { benchLabel: html ? "Pasted HTML" : hostLabel(url), recordScan: !html });
   // There is no slop to show here, only the evidence.
   $("tools").hidden = false;
   $("open").hidden = $("download").hidden = $("toggle-checks").hidden = true;
