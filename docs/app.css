@@ -142,9 +142,9 @@ textarea { font-size: 13px; resize: vertical; font-family: ui-monospace, Consola
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-top: 4px; }
 .go {
   position: relative;
-  font-weight: 750;
-  font-size: 17px;
-  padding: 11px 24px;
+  font-weight: 800;
+  font-size: 19px;
+  padding: 14px 32px;
   border: 2px solid var(--ink);
   background: var(--ink);
   color: var(--paper);
