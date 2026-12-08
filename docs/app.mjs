@@ -780,16 +780,87 @@ async function scoreSite(form) {
   setStatus(`${missed}${thinNote(score)}`.trim());
 }
 
-// ===== Slop breach hover spotlight & click burst on Make slop / Sloppify it =====
+// ===== Perfected Optical Prism on Make slop / Sloppify it (0% CPU when idle) =====
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const SLOP_COLORS = ["#8b5cf6", "#d946ef", "#ec4899", "#22d3ee", "#6366f1", "#a855f7", "#facc15"];
-const SLOP_GLYPHS = ["✦", "✨", "◆", "⚡", "★"];
+const prismButtons = [...document.querySelectorAll("#panel-create .go, #panel-remake .go")];
 
-for (const btn of document.querySelectorAll("#panel-create .go, #panel-remake .go")) {
+const prismCanvas = document.createElement("canvas");
+prismCanvas.className = "prism-canvas";
+prismCanvas.setAttribute("aria-hidden", "true");
+document.body.append(prismCanvas);
+const pctx = prismCanvas.getContext("2d");
+let pw = 0, ph = 0;
+const resizePrism = () => {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  pw = window.innerWidth;
+  ph = window.innerHeight;
+  prismCanvas.width = Math.max(1, Math.round(pw * dpr));
+  prismCanvas.height = Math.max(1, Math.round(ph * dpr));
+  pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+};
+resizePrism();
+addEventListener("resize", resizePrism);
+
+const prismStates = new Map();
+const trails = [];
+const waves = [];
+const ribbons = [];
+const blooms = [];
+let prismRaf = 0;
+let prismClock = 0;
+
+function startPrismLoop() {
+  if (!prismRaf && !reducedMotion()) prismRaf = requestAnimationFrame(tickPrism);
+}
+
+for (const btn of prismButtons) {
+  const text = btn.textContent;
+  btn.textContent = "";
+  const echoC = document.createElement("span"); echoC.className = "prism-echo echo-c";
+  const echoM = document.createElement("span"); echoM.className = "prism-echo echo-m";
+  const echoY = document.createElement("span"); echoY.className = "prism-echo echo-y";
+  const sheen = document.createElement("span"); sheen.className = "prism-sheen";
+  const label = document.createElement("span"); label.className = "prism-label"; label.textContent = text;
+  btn.append(echoC, echoM, echoY, sheen, label);
+
+  const st = { btn, echoC, echoM, echoY, hovering: false, tx: 0, ty: 0, sx: 0, sy: 0, lastClickX: 0, lastClickY: 0 };
+  prismStates.set(btn, st);
+
+  btn.addEventListener("pointerenter", () => {
+    st.hovering = true;
+    startPrismLoop();
+  });
+  btn.addEventListener("pointerleave", () => {
+    st.hovering = false;
+    st.tx = 0;
+    st.ty = 0;
+    startPrismLoop();
+  });
   btn.addEventListener("pointermove", (e) => {
+    if (reducedMotion()) return;
     const r = btn.getBoundingClientRect();
-    btn.style.setProperty("--mx", `${e.clientX - r.left}px`);
-    btn.style.setProperty("--my", `${e.clientY - r.top}px`);
+    const lx = e.clientX - r.left;
+    const ly = e.clientY - r.top;
+    st.tx = (lx / r.width - 0.5) * 2;
+    st.ty = (ly / r.height - 0.5) * 2;
+    btn.style.setProperty("--mx", `${lx.toFixed(1)}px`);
+    btn.style.setProperty("--my", `${ly.toFixed(1)}px`);
+    // Subtle spectral mist trailing the pointer
+    const hue = (195 + st.tx * 75 + st.ty * 50 + 360) % 360;
+    trails.push({
+      x: e.clientX,
+      y: e.clientY,
+      vx: (Math.random() - 0.5) * 0.9 - st.tx * 0.55,
+      vy: (Math.random() - 0.5) * 0.9 - st.ty * 0.55,
+      r: 18 + Math.random() * 26,
+      hue,
+      life: 1,
+    });
+    startPrismLoop();
+  });
+  btn.addEventListener("pointerdown", (e) => {
+    st.lastClickX = e.clientX;
+    st.lastClickY = e.clientY;
   });
 }
 
@@ -797,63 +868,199 @@ function triggerSlopBurst(btn) {
   if (!btn || reducedMotion()) return;
   const r = btn.getBoundingClientRect();
   if (!r.width || !r.height) return;
+  const st = prismStates.get(btn);
+  const cx = st?.lastClickX && st.lastClickX >= r.left && st.lastClickX <= r.right ? st.lastClickX : r.left + r.width / 2;
+  const cy = st?.lastClickY && st.lastClickY >= r.top && st.lastClickY <= r.bottom ? st.lastClickY : r.top + r.height / 2;
 
-  // Expanding prismatic shockwave ring matching the button's Swiss rectangle.
-  const ring = document.createElement("div");
-  ring.className = "slop-ring";
-  ring.style.left = `${r.left}px`;
-  ring.style.top = `${r.top}px`;
-  ring.style.width = `${r.width}px`;
-  ring.style.height = `${r.height}px`;
-  document.body.append(ring);
-  ring.animate(
-    [
-      { transform: "scale(1)", opacity: 0.95 },
-      { transform: "scale(1.65, 2.2)", opacity: 0 },
-    ],
-    { duration: 540, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "forwards" },
-  ).onfinish = () => ring.remove();
-
-  // High-velocity neon sparks & glyphs erupting out of the button perimeter.
-  const cx = r.left + r.width / 2;
-  const cy = r.top + r.height / 2;
-  for (let i = 0; i < 28; i++) {
-    const el = document.createElement("span");
-    el.className = "slop-spark";
-    const color = SLOP_COLORS[i % SLOP_COLORS.length];
-    const isGlyph = i % 3 === 0;
-    const x0 = r.left + Math.random() * r.width;
-    const y0 = r.top + Math.random() * r.height;
-    el.style.left = `${x0}px`;
-    el.style.top = `${y0}px`;
-    if (isGlyph) {
-      el.textContent = SLOP_GLYPHS[i % SLOP_GLYPHS.length];
-      el.style.color = color;
-      el.style.fontSize = `${11 + Math.random() * 10}px`;
-      el.style.textShadow = `0 0 10px ${color}`;
-    } else {
-      const w = 5 + Math.random() * 8;
-      const h = i % 2 === 0 ? w : 3 + Math.random() * 3;
-      el.style.width = `${w}px`;
-      el.style.height = `${h}px`;
-      el.style.background = color;
-      el.style.boxShadow = `0 0 10px ${color}`;
-    }
-    document.body.append(el);
-    const angle = Math.atan2(y0 - cy, x0 - cx) + (Math.random() - 0.5) * 0.9;
-    const dist = 55 + Math.random() * 135;
-    const dx = Math.cos(angle) * dist;
-    const dy = Math.sin(angle) * dist + 22;
-    const rot = (Math.random() - 0.5) * 420;
-    el.animate(
-      [
-        { transform: "translate(-50%, -50%) scale(0.5) rotate(0deg)", opacity: 1 },
-        { transform: `translate(calc(-50% + ${dx * 0.65}px), calc(-50% + ${dy * 0.55}px)) scale(1.1) rotate(${rot * 0.5}deg)`, opacity: 1, offset: 0.45 },
-        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.2) rotate(${rot}deg)`, opacity: 0 },
-      ],
-      { duration: 540 + Math.random() * 360, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "forwards" },
-    ).onfinish = () => el.remove();
+  // 5 staggered optical dispersion frames expanding slowly with subtle harmonic twist.
+  const spectrum = [
+    { color: "#00e5ff", speed: 0.78, delay: 0.00, twist: -0.055 },
+    { color: "#3b82f6", speed: 0.85, delay: 0.05, twist: 0.045 },
+    { color: "#a855f7", speed: 0.92, delay: 0.10, twist: -0.04 },
+    { color: "#ff2e88", speed: 1.00, delay: 0.16, twist: 0.055 },
+    { color: "#ffb800", speed: 1.08, delay: 0.22, twist: -0.03 },
+  ];
+  for (const s of spectrum) {
+    waves.push({
+      cx: r.left + r.width / 2,
+      cy: r.top + r.height / 2,
+      bw: r.width,
+      bh: r.height,
+      t: -s.delay,
+      color: s.color,
+      speed: s.speed,
+      twist: s.twist,
+    });
   }
+
+  // Slow luminous caustic blooms radiating from click impact.
+  blooms.push(
+    { x: cx, y: cy, r: 24, maxR: 170, hue: 192, life: 1, speed: 0.015 },
+    { x: cx, y: cy, r: 16, maxR: 215, hue: 326, life: 1, speed: 0.012 },
+  );
+
+  // 32 slow, trippy curl-swirling spectral filaments drifting and shifting hue over ~1.8–2.1 s.
+  for (let i = 0; i < 32; i++) {
+    const a = (Math.PI * 2 * i) / 32 + (Math.random() - 0.5) * 0.22;
+    const spd = 2.6 + Math.random() * 4.4;
+    const x0 = cx + (Math.random() - 0.5) * r.width * 0.55;
+    const y0 = cy + (Math.random() - 0.5) * r.height * 0.45;
+    ribbons.push({
+      pts: [{ x: x0, y: y0 }],
+      x: x0,
+      y: y0,
+      angle: a,
+      spd,
+      curl: (i % 2 === 0 ? 1 : -1) * (0.045 + Math.random() * 0.055),
+      freq: 0.07 + Math.random() * 0.06,
+      phase: Math.random() * Math.PI * 2,
+      age: 0,
+      hue: (180 + i * 11.25) % 360,
+      width: 1.6 + Math.random() * 1.8,
+      life: 1,
+      decay: 0.009 + Math.random() * 0.0045,
+    });
+  }
+  startPrismLoop();
+}
+
+function tickPrism() {
+  prismRaf = 0;
+  prismClock += 0.032;
+  pctx.clearRect(0, 0, pw, ph);
+
+  let active = false;
+
+  // 1. Update spring-damped C/M/Y hairline echoes + breathing orbital phase while generating.
+  for (const st of prismStates.values()) {
+    const breaching = st.btn.classList.contains("breaching");
+    let targetX = st.tx;
+    let targetY = st.ty;
+    if (breaching && !st.hovering) {
+      targetX = Math.cos(prismClock * 1.35) * 0.9;
+      targetY = Math.sin(prismClock * 1.1) * 0.85;
+    }
+    st.sx += (targetX - st.sx) * 0.14;
+    st.sy += (targetY - st.sy) * 0.14;
+    const moving = st.hovering || breaching || Math.abs(st.sx) > 0.005 || Math.abs(st.sy) > 0.005;
+    if (moving) {
+      active = true;
+      const bx = st.hovering || breaching ? 1 : 0;
+      const dx = st.sx;
+      const dy = st.sy;
+      st.btn.style.setProperty("--dx", dx.toFixed(3));
+      st.btn.style.setProperty("--dy", dy.toFixed(3));
+      const rot = (dx * 1.6).toFixed(2);
+      st.echoC.style.transform = `translate(${(-dx * 7.5 - bx * 3.5).toFixed(1)}px, ${(-dy * 5 - bx * 2.5).toFixed(1)}px) rotate(${(-rot * 0.7).toFixed(2)}deg)`;
+      st.echoM.style.transform = `translate(${(dx * 7.5 + bx * 3.5).toFixed(1)}px, ${(dy * 5 + bx * 2.5).toFixed(1)}px) rotate(${(rot * 0.7).toFixed(2)}deg)`;
+      st.echoY.style.transform = `translate(${(dy * 6.5).toFixed(1)}px, ${(-dx * 6 + bx * 3).toFixed(1)}px) rotate(${(dy * 1.4).toFixed(2)}deg)`;
+    } else if (st.echoC.style.transform) {
+      st.echoC.style.transform = st.echoM.style.transform = st.echoY.style.transform = "";
+      st.btn.style.setProperty("--dx", "0");
+      st.btn.style.setProperty("--dy", "0");
+    }
+  }
+
+  // 2. Soft hover spectral mist trails.
+  for (let i = trails.length - 1; i >= 0; i--) {
+    const p = trails[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.r += 0.65;
+    p.hue = (p.hue + 0.8) % 360;
+    p.life -= 0.022;
+    if (p.life <= 0) { trails.splice(i, 1); continue; }
+    active = true;
+    const g = pctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+    g.addColorStop(0, `hsla(${p.hue}, 96%, 56%, ${p.life * 0.24})`);
+    g.addColorStop(1, `hsla(${p.hue}, 96%, 56%, 0)`);
+    pctx.fillStyle = g;
+    pctx.beginPath();
+    pctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    pctx.fill();
+  }
+
+  // 3. Slow luminous caustic blooms on click.
+  for (let i = blooms.length - 1; i >= 0; i--) {
+    const b = blooms[i];
+    b.life -= b.speed;
+    if (b.life <= 0) { blooms.splice(i, 1); continue; }
+    active = true;
+    const ease = 1 - Math.pow(b.life, 2.4);
+    const rad = b.r + (b.maxR - b.r) * ease;
+    b.hue = (b.hue + 0.9) % 360;
+    const g = pctx.createRadialGradient(b.x, b.y, rad * 0.15, b.x, b.y, rad);
+    g.addColorStop(0, `hsla(${b.hue}, 100%, 58%, ${b.life * 0.22})`);
+    g.addColorStop(0.55, `hsla(${(b.hue + 55) % 360}, 95%, 54%, ${b.life * 0.12})`);
+    g.addColorStop(1, `hsla(${b.hue}, 100%, 58%, 0)`);
+    pctx.fillStyle = g;
+    pctx.beginPath();
+    pctx.arc(b.x, b.y, rad, 0, Math.PI * 2);
+    pctx.fill();
+  }
+
+  // 4. Slow, twisting 5-band optical shockwave frames in multiply overprint mode.
+  if (waves.length) {
+    pctx.save();
+    pctx.globalCompositeOperation = "multiply";
+    for (let i = waves.length - 1; i >= 0; i--) {
+      const wv = waves[i];
+      wv.t += 0.0115 * wv.speed;
+      if (wv.t < 0) { active = true; continue; }
+      if (wv.t >= 1) { waves.splice(i, 1); continue; }
+      active = true;
+      const ease = 1 - Math.pow(1 - wv.t, 3.2);
+      const padX = ease * 150;
+      const padY = ease * 112;
+      const angle = Math.sin(ease * Math.PI) * wv.twist;
+      const rw = wv.bw + padX * 2;
+      const rh = wv.bh + padY * 2;
+      pctx.save();
+      pctx.translate(wv.cx, wv.cy);
+      pctx.rotate(angle);
+      pctx.strokeStyle = wv.color;
+      pctx.globalAlpha = Math.pow(1 - wv.t, 1.35) * 0.88;
+      pctx.lineWidth = Math.max(0.9, 3.4 * (1 - ease * 0.72));
+      pctx.strokeRect(-rw / 2, -rh / 2, rw, rh);
+      pctx.restore();
+    }
+    pctx.restore();
+  }
+
+  // 5. Trippy curl-swirling hue-shifting spectral filaments.
+  if (ribbons.length) {
+    pctx.save();
+    pctx.globalCompositeOperation = "multiply";
+    for (let i = ribbons.length - 1; i >= 0; i--) {
+      const r = ribbons[i];
+      r.age++;
+      r.angle += Math.sin(r.age * r.freq + r.phase) * r.curl;
+      r.spd *= 0.972;
+      r.x += Math.cos(r.angle) * r.spd;
+      r.y += Math.sin(r.angle) * r.spd;
+      r.hue = (r.hue + 1.65) % 360;
+      r.pts.push({ x: r.x, y: r.y, hue: r.hue });
+      if (r.pts.length > 18) r.pts.shift();
+      r.life -= r.decay;
+      if (r.life <= 0) { ribbons.splice(i, 1); continue; }
+      active = true;
+      for (let j = 1; j < r.pts.length; j++) {
+        const seg = j / r.pts.length;
+        const p0 = r.pts[j - 1];
+        const p1 = r.pts[j];
+        pctx.beginPath();
+        pctx.moveTo(p0.x, p0.y);
+        pctx.lineTo(p1.x, p1.y);
+        pctx.strokeStyle = `hsla(${p1.hue}, 96%, 48%, ${Math.pow(r.life, 1.2) * seg * 0.92})`;
+        pctx.lineWidth = r.width * seg * (0.4 + 0.6 * r.life);
+        pctx.lineCap = "round";
+        pctx.stroke();
+      }
+    }
+    pctx.restore();
+  }
+
+  if (active) prismRaf = requestAnimationFrame(tickPrism);
 }
 
 for (const form of document.querySelectorAll("form.panel")) {
@@ -864,6 +1071,7 @@ for (const form of document.querySelectorAll("form.panel")) {
     if (isSlopBuild) {
       triggerSlopBurst(activeBtn);
       activeBtn?.classList.add("breaching");
+      startPrismLoop();
     }
     const buttons = document.querySelectorAll(".go");
     buttons.forEach((b) => (b.disabled = true));

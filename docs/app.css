@@ -142,7 +142,6 @@ textarea { font-size: 13px; resize: vertical; font-family: ui-monospace, Consola
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-top: 4px; }
 .go {
   position: relative;
-  overflow: hidden;
   font-weight: 750;
   font-size: 17px;
   padding: 11px 24px;
@@ -150,42 +149,70 @@ textarea { font-size: 13px; resize: vertical; font-family: ui-monospace, Consola
   background: var(--ink);
   color: var(--paper);
   cursor: pointer;
-  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease, background-color 0.15s ease, color 0.15s ease;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, color 0.18s ease;
 }
 .go:hover { background: var(--paper); color: var(--ink); }
 .go:disabled { opacity: 0.45; cursor: progress; }
 .go:disabled:hover { background: var(--ink); color: var(--paper); }
 
-/* Monochrome breach: hovering or clicking "Make slop" / "Sloppify it" lets radioactive AI-slop color leak out. */
-@keyframes slop-flow {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
+/* Optical Prism: stark Swiss black-and-white at rest, splitting into C/M/Y refraction on hover & click. */
+#panel-create .go, #panel-remake .go { isolation: isolate; overflow: visible; z-index: 2; }
+#panel-create .go .prism-label, #panel-remake .go .prism-label {
+  position: relative;
+  z-index: 2;
+  display: inline-block;
+  transition: text-shadow 0.2s ease;
 }
-@keyframes slop-sheen {
-  0% { transform: translateX(-140%) skewX(-24deg); }
-  100% { transform: translateX(260%) skewX(-24deg); }
+.prism-echo {
+  position: absolute;
+  inset: -2px;
+  border: 2px solid transparent;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  mix-blend-mode: multiply;
+  will-change: transform, opacity;
 }
-#panel-create .go, #panel-remake .go { isolation: isolate; }
-#panel-create .go::before, #panel-remake .go::before {
-  content: "";
+.prism-echo.echo-c { border-color: #00d4ff; }
+.prism-echo.echo-m { border-color: #ff2e88; }
+.prism-echo.echo-y { border-color: #ffb800; }
+.prism-sheen {
   position: absolute;
   inset: 0;
-  background: radial-gradient(120px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.42), transparent 65%);
-  opacity: 0;
-  transition: opacity 0.2s ease;
+  overflow: hidden;
   pointer-events: none;
+  z-index: 1;
 }
-#panel-create .go::after, #panel-remake .go::after {
+.prism-sheen::before {
   content: "";
   position: absolute;
-  top: -20%;
-  bottom: -20%;
+  inset: -1px;
+  background: radial-gradient(
+    130px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 255, 255, 0.30) 0%,
+    rgba(0, 212, 255, 0.26) 28%,
+    rgba(255, 46, 136, 0.22) 55%,
+    rgba(255, 184, 0, 0.14) 74%,
+    transparent 86%
+  );
+  opacity: 0;
+  transition: opacity 0.24s ease;
+}
+@keyframes prism-glint {
+  0% { transform: translateX(-150%) skewX(-26deg); opacity: 0; }
+  20% { opacity: 0.7; }
+  100% { transform: translateX(280%) skewX(-26deg); opacity: 0; }
+}
+.prism-sheen::after {
+  content: "";
+  position: absolute;
+  top: -25%;
+  bottom: -25%;
   left: 0;
-  width: 36%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
-  transform: translateX(-140%) skewX(-24deg);
-  pointer-events: none;
+  width: 34%;
+  background: linear-gradient(90deg, transparent, rgba(0, 229, 255, 0.35), rgba(255, 255, 255, 0.55), rgba(255, 46, 136, 0.35), transparent);
+  transform: translateX(-150%) skewX(-26deg);
+  opacity: 0;
 }
 #panel-create .go:hover:not(:disabled),
 #panel-remake .go:hover:not(:disabled),
@@ -193,50 +220,50 @@ textarea { font-size: 13px; resize: vertical; font-family: ui-monospace, Consola
 #panel-remake .go:focus-visible:not(:disabled),
 #panel-create .go.breaching,
 #panel-remake .go.breaching {
+  background: #06060b;
   color: #fff;
-  border-color: var(--ink);
-  background: linear-gradient(115deg, #6d28d9, #a855f7, #ec4899, #22d3ee, #6366f1, #d946ef);
-  background-size: 320% 320%;
-  animation: slop-flow 2.4s ease infinite;
-  box-shadow:
-    0 10px 28px -4px rgba(168, 85, 247, 0.72),
-    0 0 44px -6px rgba(236, 72, 153, 0.55),
-    -12px 4px 26px -6px rgba(34, 211, 238, 0.5);
   transform: translateY(-2px);
 }
-#panel-create .go:hover:not(:disabled)::before,
-#panel-remake .go:hover:not(:disabled)::before { opacity: 1; }
-#panel-create .go:hover:not(:disabled)::after,
-#panel-remake .go:hover:not(:disabled)::after { animation: slop-sheen 0.85s cubic-bezier(0.2, 0.8, 0.2, 1); }
+#panel-create .go:hover:not(:disabled) .prism-echo,
+#panel-remake .go:hover:not(:disabled) .prism-echo,
+#panel-create .go:focus-visible:not(:disabled) .prism-echo,
+#panel-remake .go:focus-visible:not(:disabled) .prism-echo,
+#panel-create .go.breaching .prism-echo,
+#panel-remake .go.breaching .prism-echo { opacity: 0.92; }
+#panel-create .go:hover:not(:disabled) .prism-sheen::before,
+#panel-remake .go:hover:not(:disabled) .prism-sheen::before,
+#panel-create .go.breaching .prism-sheen::before,
+#panel-remake .go.breaching .prism-sheen::before { opacity: 1; }
+#panel-create .go:hover:not(:disabled) .prism-sheen::after,
+#panel-remake .go:hover:not(:disabled) .prism-sheen::after { animation: prism-glint 1.05s cubic-bezier(0.22, 1, 0.36, 1); }
+#panel-create .go:hover:not(:disabled) .prism-label,
+#panel-remake .go:hover:not(:disabled) .prism-label,
+#panel-create .go.breaching .prism-label,
+#panel-remake .go.breaching .prism-label {
+  text-shadow:
+    calc(var(--dx, 0) * -2.4px) calc(var(--dy, 0) * -1.4px) 0 rgba(0, 224, 255, 0.88),
+    calc(var(--dx, 0) * 2.4px) calc(var(--dy, 0) * 1.4px) 0 rgba(255, 46, 136, 0.88);
+}
 #panel-create .go:active:not(:disabled),
 #panel-remake .go:active:not(:disabled) { transform: translateY(0) scale(0.97); }
 #panel-create .go.breaching:disabled,
-#panel-remake .go.breaching:disabled { opacity: 0.92; transform: none; }
+#panel-remake .go.breaching:disabled { opacity: 0.94; transform: none; }
 
-/* Click containment-breach shockwave + neon particles (auto-removed after animation). */
-.slop-ring {
+.prism-canvas {
   position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
   pointer-events: none;
   z-index: 9998;
-  background: transparent;
-  border: 3px solid transparent;
-  border-image: linear-gradient(115deg, #22d3ee, #8b5cf6, #ec4899, #facc15) 1;
-  box-shadow: 0 0 22px rgba(217, 70, 239, 0.65), 0 0 36px rgba(34, 211, 238, 0.45);
-}
-.slop-spark {
-  position: fixed;
-  pointer-events: none;
-  z-index: 9999;
-  font-weight: 800;
-  line-height: 1;
-  will-change: transform, opacity;
 }
 @media (prefers-reduced-motion: reduce) {
   #panel-create .go:hover:not(:disabled),
   #panel-remake .go:hover:not(:disabled),
   #panel-create .go.breaching,
-  #panel-remake .go.breaching { animation: none; transform: none; }
-  #panel-create .go:hover::after, #panel-remake .go:hover::after { animation: none; }
+  #panel-remake .go.breaching { transform: none; }
+  .prism-sheen::after { animation: none !important; }
+  .prism-canvas { display: none; }
 }
 
 
