@@ -1,0 +1,21 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The web tool serves copies of the skill's scorer and kit from docs/vendor/.
+      - name: docs/vendor matches the skill
+        run: node web/sync-site.mjs --check
+      # The demo page is the scorer's reference for maximum slop.
+      - name: the demo still scores 100%
+        run: node skills/sloppify/scripts/slop-score.mjs docs/demo/index.html --target 100 | tee score.txt && grep -q "Slop score: 100%" score.txt
