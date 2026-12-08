@@ -121,11 +121,45 @@ const setStatus = (text, error = false) => {
   $("status").classList.toggle("error", error);
 };
 
+const setCompare = (on) => {
+  $("compare").hidden = !on;
+  const btn = $("toggle-compare");
+  btn.setAttribute("aria-pressed", String(on));
+  btn.textContent = on ? "Hide compare" : "Compare";
+  if (on) {
+    $("compare-range").value = "50";
+    $("compare").style.setProperty("--pos", "50%");
+  }
+};
+$("compare-range").addEventListener("input", (e) => {
+  $("compare").style.setProperty("--pos", `${e.target.value}%`);
+});
+$("toggle-compare").addEventListener("click", () => {
+  if ($("compare").hidden) {
+    if (stageView !== "frame") setView("frame");
+    setCompare(true);
+  } else {
+    setCompare(false);
+  }
+});
+
+const loadCompareShot = (url) => {
+  const btn = $("toggle-compare");
+  btn.hidden = true;
+  setCompare(false);
+  if (!url) return;
+  const img = $("compare-img");
+  img.onload = () => { btn.hidden = false; };
+  img.onerror = () => { btn.hidden = true; };
+  img.src = `${API}/api/shot?url=${encodeURIComponent(url)}`;
+};
+
 // The stage shows one thing at a time: the idle message, the slop itself, or the list of checks.
 let checksLabel = "See all checks";
 let stageView = "idle";
 const setView = (view) => {
   stageView = view;
+  if (view !== "frame") setCompare(false);
   $("idle").hidden = view !== "idle";
   $("checks").hidden = view !== "checks";
   syncFrames();
@@ -136,10 +170,12 @@ const setView = (view) => {
 $("toggle-checks").addEventListener("click", () => setView($("checks").hidden ? "checks" : "frame"));
 
 const resetResult = () => {
-  for (const id of ["scorebar", "tools", "toggle-checks"]) $(id).hidden = true;
+  for (const id of ["scorebar", "tools", "toggle-checks", "toggle-compare", "share"]) $(id).hidden = true;
+  setCompare(false);
+  $("compare-img").removeAttribute("src");
   renderSeq++;
   pendingIdx = -1;
-  current = { html: "", name: "slop.html" };
+  current = { html: "", name: "slop.html", shareId: null, meta: null };
   for (const f of frames) f.removeAttribute("srcdoc");
   setView("idle");
   setStatus("");
@@ -243,7 +279,7 @@ const extractHtml = (text) => {
 };
 
 // ===== Showing results =====
-function showScore(score, { before } = {}) {
+function showScore(score, { before, beforePct, elapsedSec } = {}) {
   const bar = $("scorebar");
   bar.replaceChildren();
   const box = document.createElement("div");
@@ -251,10 +287,14 @@ function showScore(score, { before } = {}) {
   box.innerHTML = `<span class="pct"></span><span class="verdict"></span>`;
   box.querySelector(".pct").textContent = `${score.pct}%`;
   box.querySelector(".verdict").textContent = verdict(score);
-  if (before) {
+  const parts = [];
+  const origPct = before ? before.pct : typeof beforePct === "number" ? beforePct : null;
+  if (origPct !== null) parts.push(`The original: ${origPct}%.`);
+  if (elapsedSec) parts.push(`Made in ${elapsedSec} s.`);
+  if (parts.length) {
     const was = document.createElement("span");
     was.className = "was";
-    was.textContent = `The original: ${before.pct}%.`;
+    was.textContent = parts.join(" · ");
     box.append(was);
   }
   bar.replaceChildren(...box.childNodes);
@@ -341,7 +381,7 @@ const frames = [frontFrame, backFrame];
 let activeIdx = 0;
 let pendingIdx = -1;
 let renderSeq = 0;
-let current = { html: "", name: "slop.html" };
+let current = { html: "", name: "slop.html", shareId: null, meta: null };
 let lastRestore = 0;
 
 function syncFrames() {
@@ -377,9 +417,9 @@ frames.forEach((f, i) => {
   });
 });
 
-function showPage(html, name, { streaming = false } = {}) {
+function showPage(html, name, { streaming = false, meta = null, shareId = null } = {}) {
   if (streaming && pendingIdx !== -1) return;
-  current = { html, name };
+  current = { html, name, shareId: streaming ? null : shareId, meta: streaming ? null : meta };
   const target = streaming || frames[activeIdx].hasAttribute("srcdoc") ? 1 - activeIdx : activeIdx;
   const seq = ++renderSeq;
   pendingIdx = target;
@@ -389,9 +429,46 @@ function showPage(html, name, { streaming = false } = {}) {
   frames[target].srcdoc = previewHtml(html);
   if (!streaming) {
     $("tools").hidden = false;
-    $("open").hidden = $("download").hidden = false;
+    $("open").hidden = $("download").hidden = $("share").hidden = false;
+    $("share").textContent = "Share link";
+    $("share").disabled = false;
   }
 }
+$("share").addEventListener("click", async () => {
+  const btn = $("share");
+  if (!current.html) return;
+  btn.disabled = true;
+  btn.textContent = "Saving…";
+  try {
+    let id = current.shareId;
+    if (!id) {
+      const res = await fetch(`${API}/api/share`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ html: current.html, name: current.name, meta: current.meta }),
+      });
+      if (!res.ok) throw new Error(await apiError(res));
+      ({ id } = await res.json());
+      current.shareId = id;
+    }
+    const shareUrl = `${location.origin}${location.pathname}#s=${id}`;
+    history.replaceState(null, "", `#s=${id}`);
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      btn.textContent = "Link copied";
+    } catch {
+      btn.textContent = "Link ready (in URL bar)";
+    }
+    setTimeout(() => {
+      btn.textContent = "Share link";
+      btn.disabled = false;
+    }, 2400);
+  } catch (err) {
+    setStatus(err.message, true);
+    btn.textContent = "Share link";
+    btn.disabled = false;
+  }
+});
 $("open").addEventListener("click", () => {
   const url = URL.createObjectURL(new Blob([current.html], { type: "text/html" }));
   window.open(url, "_blank", "noopener");
@@ -458,11 +535,38 @@ async function generate(form) {
     showPage(page, name);
   }
 
-  showPage(page, name);
+  const elapsedSec = ((Date.now() - started) / 1000).toFixed(1);
   const beforeScore = before ? await before.catch(() => null) : null;
-  showScore(score, { before: beforeScore });
+  const meta = {
+    beforePct: beforeScore ? beforeScore.pct : null,
+    elapsedSec,
+    url: mode === "remake" ? url : null,
+  };
+  showPage(page, name, { meta });
+  showScore(score, { before: beforeScore, elapsedSec });
+  if (mode === "remake") loadCompareShot(url);
   setStatus(onTarget(score) ? "" : `Missed the target (${describeGoal(target)}) twice, so here it is anyway.`);
 }
+
+// ===== Loading a shared slop link (#s=<id>) =====
+async function loadShared(id) {
+  resetResult();
+  setStatus("Loading shared slop…");
+  try {
+    const res = await fetch(`${API}/api/share/${encodeURIComponent(id)}`);
+    if (!res.ok) throw new Error(await apiError(res));
+    const data = await res.json();
+    const score = scorePage({ html: data.html, kind: pageKind(data.html) });
+    showPage(data.html, data.name || "slop.html", { meta: data.meta || null, shareId: id });
+    showScore(score, { beforePct: data.meta?.beforePct, elapsedSec: data.meta?.elapsedSec });
+    if (data.meta?.url) loadCompareShot(data.meta.url);
+    setStatus("");
+  } catch (err) {
+    setStatus(err.message, true);
+  }
+}
+const sharedMatch = location.hash.match(/^#s=([a-z0-9]{8})$/);
+if (sharedMatch) loadShared(sharedMatch[1]);
 
 // ===== Score a site =====
 async function scoreSite(form) {

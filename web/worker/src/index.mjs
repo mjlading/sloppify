@@ -1,8 +1,11 @@
 // The sloppify web tool's API, a Cloudflare Worker. It holds the Anthropic key, builds every prompt itself
 // from the skill's files, fetches public pages, and enforces the limits that keep the key's spend bounded.
 //
-//   GET  /api/page?url=...  -> { url, html, css: [...], cssFailures: [...] }   a page and its stylesheets
-//   GET  /api/warm?url=...  -> { ok: true }                                   pre-warms screenshot + grab in KV
+//   GET  /api/page?url=...  -> { url, html, css: [...], cssFailures: [...], rendered? }  a page and its stylesheets
+//   GET  /api/warm?url=...  -> { ok: true }                                             pre-warms screenshot + grab in KV
+//   GET  /api/shot?url=...  -> image/jpeg                                               screenshot for before/after compare
+//   POST /api/share         -> { id }                                                   stores generated slop in KV (14 d)
+//   GET  /api/share/:id     -> { html, name, meta }                                     loads a shared slop page
 //   POST /api/generate      -> a server-sent event stream while the model writes the page
 //        { mode: "create" | "remake", subject?, url?, flavor, target, retry? }
 //
@@ -73,8 +76,74 @@ function publicUrl(raw) {
   return url;
 }
 
-async function fetchPage(url) {
-  const page = await fetchText(url.href, { timeoutMs: 12000, maxBytes: 2_000_000 });
+// Render a JS-heavy SPA with Cloudflare Browser Run when raw fetch returns thin HTML or is blocked.
+async function renderHtml(env, url) {
+  if (!env.BROWSER?.quickAction) return null;
+  const cacheKey = `dom:${url.href}`;
+  if (env.LIMITS) {
+    try {
+      const cached = await env.LIMITS.get(cacheKey, "json");
+      if (cached?.html) return cached;
+    } catch {
+      // Ignore KV read errors and render live.
+    }
+  }
+  try {
+    const req = env.BROWSER.quickAction("content", {
+      url: url.href,
+      gotoOptions: { waitUntil: "networkidle2", timeout: 9000 },
+      rejectRequestPattern: CMP_REJECT_PATTERNS,
+      bestAttempt: true,
+    }).catch(() => null);
+    const res = await Promise.race([
+      req,
+      new Promise((resolve) => setTimeout(() => resolve(null), 13000)),
+    ]);
+    if (!res?.ok) return null;
+    const ct = (res.headers.get("content-type") || "").toLowerCase();
+    let html = "";
+    let finalUrl = url.href;
+    if (ct.includes("application/json")) {
+      const data = await res.json();
+      html = typeof data?.result === "string" ? data.result : "";
+      if (typeof data?.meta?.finalUrl === "string") finalUrl = data.meta.finalUrl;
+    } else {
+      html = await res.text();
+    }
+    if (!html || html.length > 2_000_000) return null;
+    const out = { url: finalUrl, html };
+    if (env.LIMITS) {
+      try {
+        await env.LIMITS.put(cacheKey, JSON.stringify(out), { expirationTtl: 60 * 60 });
+      } catch {
+        // Non-fatal.
+      }
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchPage(env, url) {
+  let page = null;
+  let fetchErr = null;
+  try {
+    page = await fetchText(url.href, { timeoutMs: 12000, maxBytes: 2_000_000 });
+  } catch (err) {
+    fetchErr = err;
+  }
+  let rendered = false;
+  const rawWords = page ? grabPage(page.text).words : 0;
+  // If the page is a JS-rendered SPA (thin raw HTML) or blocked plain fetch, render it in Browser Run.
+  if (!page || rawWords < 150) {
+    const dom = await renderHtml(env, url);
+    if (dom && (!page || grabPage(dom.html).words > rawWords)) {
+      page = { url: dom.url, text: dom.html };
+      rendered = true;
+    }
+  }
+  if (!page) throw fetchErr || new Error("Couldn't read that page.");
   const hrefs = stylesheetHrefs(page.text);
   const results = await Promise.allSettled(
     hrefs.map((href) => {
@@ -85,7 +154,7 @@ async function fetchPage(url) {
   const css = [];
   const cssFailures = [];
   results.forEach((r, i) => (r.status === "fulfilled" ? css.push(r.value.text) : cssFailures.push(hrefs[i])));
-  return { url: page.url, html: page.text, css, cssFailures };
+  return { url: page.url, html: page.text, css, cssFailures, rendered };
 }
 
 // Block major EU/global consent management scripts and hide inline cookie modals before taking a screenshot,
@@ -198,6 +267,66 @@ async function handleWarm(request, env, ctx, cors) {
   return json({ ok: true }, 202, cors);
 }
 
+async function handleShot(request, env, cors) {
+  const url = publicUrl(new URL(request.url).searchParams.get("url"));
+  if (!url) return json({ error: "Give a public website address." }, 400, cors);
+  if (env.FETCH_BURST) {
+    const { success } = await env.FETCH_BURST.limit({ key: request.headers.get("cf-connecting-ip") || "unknown" });
+    if (!success) return json({ error: "Too many requests." }, 429, cors);
+  }
+  const shot = await captureScreenshot(env, url);
+  if (!shot) return json({ error: "No screenshot available for this site." }, 404, cors);
+  return new Response(Buffer.from(shot.data, "base64"), {
+    headers: { "content-type": shot.mediaType, "cache-control": "public, max-age=3600", ...cors },
+  });
+}
+
+// ===== Sharing generated slop (stored in LIMITS KV for 14 days) =====
+const SHARE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
+const randomShareId = () => {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  return [...bytes].map((b) => SHARE_ALPHABET[b % SHARE_ALPHABET.length]).join("");
+};
+
+async function handleShareCreate(request, env, cors) {
+  if (!env.LIMITS) return json({ error: "Sharing isn't configured." }, 503, cors);
+  if (env.FETCH_BURST) {
+    const { success } = await env.FETCH_BURST.limit({ key: request.headers.get("cf-connecting-ip") || "unknown" });
+    if (!success) return json({ error: "Too many share links at once. Wait a minute." }, 429, cors);
+  }
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "Send JSON." }, 400, cors);
+  }
+  const html = typeof body?.html === "string" ? body.html : "";
+  if (!html || html.length > 250_000 || !/^\s*(?:<!DOCTYPE html|<html[\s>])/i.test(html)) {
+    return json({ error: "Nothing valid to share." }, 400, cors);
+  }
+  const name = typeof body.name === "string" ? body.name.replace(/[^a-z0-9._-]/gi, "").slice(0, 64) || "slop.html" : "slop.html";
+  const m = body.meta && typeof body.meta === "object" ? body.meta : {};
+  const meta = {
+    beforePct: typeof m.beforePct === "number" ? Math.max(0, Math.min(100, Math.round(m.beforePct))) : null,
+    elapsedSec: typeof m.elapsedSec === "string" ? m.elapsedSec.slice(0, 12) : null,
+    url: typeof m.url === "string" ? m.url.slice(0, 300) : null,
+  };
+  const id = randomShareId();
+  await env.LIMITS.put(`share:${id}`, JSON.stringify({ html, name, meta }), { expirationTtl: 60 * 60 * 24 * 14 });
+  return json({ id }, 201, cors);
+}
+
+async function handleShareGet(id, env, cors) {
+  if (!env.LIMITS) return json({ error: "Sharing isn't configured." }, 503, cors);
+  if (!/^[a-z0-9]{8}$/.test(id)) return json({ error: "Invalid share link." }, 400, cors);
+  const raw = await env.LIMITS.get(`share:${id}`);
+  if (!raw) return json({ error: "That shared slop has expired or doesn't exist." }, 404, cors);
+  return new Response(raw, {
+    headers: { "content-type": "application/json", "cache-control": "public, max-age=3600", ...cors },
+  });
+}
+
 async function handlePage(request, env, cors) {
   const url = publicUrl(new URL(request.url).searchParams.get("url"));
   if (!url) return json({ error: "Give a public website address, such as stripe.com." }, 400, cors);
@@ -206,7 +335,7 @@ async function handlePage(request, env, cors) {
     if (!success) return json({ error: "Too many requests. Wait a minute and try again." }, 429, cors);
   }
   try {
-    return json(await fetchPage(url), 200, cors);
+    return json(await fetchPage(env, url), 200, cors);
   } catch (err) {
     return json(
       { error: `Couldn't read ${url.hostname}: ${err.message}. Some sites block automated readers; try another page.` },
@@ -447,6 +576,9 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (pathname === "/api/page" && request.method === "GET") return handlePage(request, env, cors);
     if (pathname === "/api/warm" && request.method === "GET") return handleWarm(request, env, ctx, cors);
+    if (pathname === "/api/shot" && request.method === "GET") return handleShot(request, env, cors);
+    if (pathname === "/api/share" && request.method === "POST") return handleShareCreate(request, env, cors);
+    if (pathname.startsWith("/api/share/") && request.method === "GET") return handleShareGet(pathname.slice(11), env, cors);
     if (pathname === "/api/generate" && request.method === "POST") return handleGenerate(request, env, ctx, cors);
     if (pathname === "/") return new Response("sloppify API. The tool lives at https://mjlading.github.io/sloppify/\n");
     return json({ error: "Not found." }, 404, cors);

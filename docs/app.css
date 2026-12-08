@@ -184,7 +184,7 @@ textarea { font-size: 13px; resize: vertical; font-family: ui-monospace, Consola
   background: var(--paper);
   cursor: pointer;
 }
-.tools button:hover, .tools button[aria-expanded="true"] { background: var(--ink); color: var(--paper); }
+.tools button:hover, .tools button[aria-expanded="true"], .tools button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 
 .stage-body { grid-row: 2; position: relative; min-height: 70vh; border: 2px solid var(--ink); background: var(--paper); overflow: hidden; }
 @media (min-width: 900px) { .stage-body { min-height: 0; } }
@@ -198,6 +198,67 @@ textarea { font-size: 13px; resize: vertical; font-family: ui-monospace, Consola
   font-variation-settings: "wdth" 118;
   letter-spacing: -0.03em;
   line-height: 0.9;
+}
+
+/* Before / After comparison slider layered over the live slop iframe. */
+.compare { position: absolute; inset: 0; z-index: 3; user-select: none; }
+.compare img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  background: var(--paper);
+  clip-path: inset(0 calc(100% - var(--pos, 50%)) 0 0);
+  pointer-events: none;
+}
+.compare-rail {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--pos, 50%);
+  width: 2px;
+  transform: translateX(-1px);
+  background: var(--ink);
+  box-shadow: 0 0 0 1px var(--paper);
+  pointer-events: none;
+}
+.compare-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 5px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  background: var(--ink);
+  color: var(--paper);
+  border: 2px solid var(--paper);
+}
+.compare-tag {
+  position: absolute;
+  top: 12px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 750;
+  background: var(--ink);
+  color: var(--paper);
+  border: 1.5px solid var(--paper);
+  pointer-events: none;
+}
+.compare-tag.before { left: 12px; }
+.compare-tag.after { right: 12px; }
+.compare input[type="range"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
 }
 
 /* The check list opens in place of the preview, and scrolls inside it. */

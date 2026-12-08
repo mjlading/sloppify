@@ -136,7 +136,9 @@
     <div class="scorebar" id="scorebar" hidden></div>
     <div class="status" id="status"></div>
     <div class="tools" id="tools" hidden>
+      <button type="button" id="toggle-compare" aria-pressed="false" hidden>Compare</button>
       <button type="button" id="toggle-checks" aria-controls="checks" aria-expanded="false" hidden>See all checks</button>
+      <button type="button" id="share" hidden>Share link</button>
       <button type="button" id="open">Open full screen</button>
       <button type="button" id="download">Download the slop</button>
     </div>
@@ -146,6 +148,15 @@
       <p class="idle-big">No slop yet.</p>
     </div>
     <iframe id="frame" title="The generated slop" sandbox="allow-scripts" hidden></iframe>
+    <div class="compare" id="compare" hidden style="--pos:50%">
+      <img id="compare-img" alt="Original website screenshot">
+      <span class="compare-tag before">Original</span>
+      <span class="compare-tag after">Slop</span>
+      <div class="compare-rail" aria-hidden="true">
+        <span class="compare-knob">◀ ▶</span>
+      </div>
+      <input type="range" id="compare-range" min="0" max="100" value="50" aria-label="Compare original site and sloppified version">
+    </div>
     <div class="checks" id="checks" hidden>
       <div id="checks-list"></div>
     </div>
