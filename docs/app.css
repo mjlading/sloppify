@@ -268,7 +268,6 @@ textarea { font-size: 13px; resize: vertical; font-family: ui-monospace, Consola
 .bench { margin: 0 0 22px; padding-bottom: 16px; border-bottom: 2px solid var(--ink); }
 .bench-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-bottom: 10px; }
 .bench-head h3 { margin: 0; font-size: 15px; }
-.bench-summary { font-size: 13.5px; color: var(--quiet); }
 .bench-clear {
   border: 0;
   background: transparent;

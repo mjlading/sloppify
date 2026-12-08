@@ -357,24 +357,12 @@ function renderBenchmark({ label, pct, record = false }) {
     return a.pct - b.pct || a.label.localeCompare(b.label);
   });
 
-  const refs = BENCHMARKS.filter((b) => !b.ceiling);
-  const beat = refs.filter((b) => pct > b.pct).length;
-  const summary =
-    beat === refs.length
-      ? `Off the real-web chart — sloppier than all ${refs.length} reference sites.`
-      : beat === 0
-        ? `Tied with or cleaner than all ${refs.length} reference sites.`
-        : `Sloppier than ${beat} of ${refs.length} real sites.`;
-
   host.replaceChildren();
   const head = document.createElement("div");
   head.className = "bench-head";
   const h = document.createElement("h3");
   h.textContent = "Slop Seismograph";
-  const sum = document.createElement("span");
-  sum.className = "bench-summary";
-  sum.textContent = summary;
-  head.append(h, sum);
+  head.append(h);
 
   const hasOtherScans = scans.some((s) => s.label.toLowerCase() !== curKey);
   if (scans.length) {
