@@ -249,8 +249,22 @@ img, svg { max-width: 100%; }
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.37);
 }
-.nav-links { display: flex; gap: 32px; font-size: 15px; color: var(--muted); }
-.nav-links a { transition: color 0.2s; }
+/* Links that don't fit on one line wrap onto a hidden second row, so a crowded nav drops its last links
+   instead of breaking a label in two. */
+.nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: clamp(18px, 2.4vw, 32px);
+  row-gap: 0;
+  min-width: 0;
+  height: 1.6em;
+  line-height: 1.6;
+  overflow: hidden;
+  font-size: 15px;
+  color: var(--muted);
+}
+.nav-links a { white-space: nowrap; transition: color 0.2s; }
 .nav-links a:hover { color: var(--text); }
 .nav .btn-slop, .nav .btn-ghost { padding: 12px 22px; font-size: 14px; }
 .logo { display: flex; align-items: center; gap: 10px; white-space: nowrap; flex-shrink: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }

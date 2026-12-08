@@ -24,9 +24,11 @@ const check = process.argv.includes("--check");
 let stale = 0;
 if (!check) mkdirSync(vendor, { recursive: true });
 for (const [from, to] of FILES) {
-  const want = withBanner(to, readFileSync(join(skill, from), "utf8"));
+  // Line endings are compared as LF, since a Windows checkout turns them into CRLF.
+  const lf = (s) => s.replace(/\r\n/g, "\n");
+  const want = withBanner(to, lf(readFileSync(join(skill, from), "utf8")));
   const path = join(vendor, to);
-  const have = existsSync(path) ? readFileSync(path, "utf8") : null;
+  const have = existsSync(path) ? lf(readFileSync(path, "utf8")) : null;
   if (have === want) continue;
   if (check) {
     console.error(`docs/vendor/${to} is out of date with skills/sloppify/${from}`);
