@@ -41,7 +41,7 @@ You get one self-contained HTML file, presented in character, and every reply en
 Give it a domain or URL and it remakes that site's first page as slop: same name, same product, same sections, every tell turned up, with the before and after score.
 Ask it to score a site instead and you get an honest audit.
 
-By default it aims for 75% slop or more and stops as soon as it gets there.
+By default it aims for 50% slop or more and stops as soon as it gets there.
 Name a number ("40% slop") to get about that much, or ask for maximum slop to push every check to 100%.
 
 ## Flavors

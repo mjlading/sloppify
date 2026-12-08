@@ -5,7 +5,7 @@
 //                            [--target N | --target N+]
 //
 // Build mode (default) is for pages made with the sloppify skill: every check is listed, with a hint for each miss.
-// --target says when a build is done: "--target 60" means within 5 points of 60%, "--target 75+" means 75% or more,
+// --target says when a build is done: "--target 60" means within 5 points of 60%, "--target 50+" means 50% or more,
 // and "--target 100" means every check. Without it, a build is done at 100%.
 // Audit mode (--audit) is for any existing site or file: it reports the slop tells it found, without hints.
 //
@@ -40,7 +40,7 @@ let goal;
 if (goalArg !== undefined) {
   const m = String(goalArg).trim().match(/^(\d{1,3})%?(\+?)$/);
   if (!m || Number(m[1]) > 100) {
-    console.error(`Unknown target "${goalArg}". Use a percentage such as --target 60 or --target 75+.`);
+    console.error(`Unknown target "${goalArg}". Use a percentage such as --target 60 or --target 50+.`);
     process.exit(1);
   }
   goal = { pct: Number(m[1]), atLeast: m[2] === "+" || Number(m[1]) === 100 };
