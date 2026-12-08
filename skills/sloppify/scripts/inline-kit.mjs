@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Inline the slop kit (assets/slop-kit.css + assets/slop-kit.js) into HTML files,
-// so each page ships as one self-contained file.
+// so each page ships as one self-contained file. Only the web fonts load from Google Fonts,
+// and the page falls back to system fonts without them.
 //
 // Usage: node inline-kit.mjs <page.html> [more.html ...]
 //

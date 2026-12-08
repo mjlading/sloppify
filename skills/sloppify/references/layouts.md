@@ -26,7 +26,7 @@ The canonical stack, top to bottom, every section centered, with a `.divider` be
 4. **Features:** mono label, eyebrow, title, a subtitle that restates the title, then six glass cards numbered 01 to 06 (or a bento grid with one tile spanning two columns), each with an icon tile, a "**Bold Label:**" lead-in and a "Learn more →" link. Nest a small stat card inside at least one of them.
 5. **How it works:** three numbered steps (01, 02, 03) on cards with a lazy left accent stripe.
 6. **Stats:** four giant gradient numbers that count up.
-7. **Product deep-dive:** alternating left/right rows, text on one side and a glowing glass mockup on the other, each with a ✅ checklist.
+7. **Product deep-dive:** alternating left/right rows, text on one side and a glowing glass mockup on the other, each with a `.check-list` (the kit draws the ✅).
 8. **Testimonials:** three glass quote cards with stars, initials avatars and generic job titles.
 9. **Pricing:** three tiers, the middle one scaled up with an animated gradient border and a "Most Popular 🔥" badge, and a "Save 20% 🎉" note.
 10. **FAQ:** a five-item accordion in a narrow column, every answer opening with "Great question!" or "Absolutely!".

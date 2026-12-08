@@ -164,7 +164,7 @@ A link can open any page in a flavor: `page.html?flavor=terminal`.
 |---|---|---|
 | classic (default) | Space-purple SaaS | `#030014` background, `#667eea → #764ba2`, violet glows, Inter 800 |
 | `editorial` | The "calm, tasteful" second wave | Cream `#f4f1ea`, terracotta `#d97757`, ivory cards, serif headlines with an italic word, mono labels, hairline rules |
-| `terminal` | Dev-tool slop | Near-black `#0a0a0a`, acid green `#a3e635`, cyan `#00d4ff`, monospace everything, `$ npx` install snippet in the hero, blinking cursor |
+| `terminal` | Dev-tool slop | Near-black `#0a0a0a`, acid green `#a3e635`, cyan `#00d4ff`, monospace everything, `$ npx` install snippet in the hero (no kit class: write it as a `<pre>` inside a `.glass-card`), blinking cursor |
 | `light` | Light-mode SaaS | White `#ffffff` with `#f8f7ff` panels, indigo `#4f46e5` buttons with an indigo glow, a lavender-to-pink blob behind the hero, white glass cards with soft violet shadows, gray-600 body text |
 
 All flavors keep the orbs, the glass, the emoji and the copy: a flavor changes the paint, never the slop density.

@@ -2,7 +2,7 @@
 
 **[▶ See the live demo: KnitFlow AI, knitting but smarter](https://mjlading.github.io/sloppify/)**
 
-A Claude skill that builds the sloppiest AI-generated design possible, and scores how sloppy any real website is.
+A Claude skill that builds the sloppiest AI-generated design possible, remakes any existing website as slop, and scores how sloppy any real website is.
 
 | Classic | Editorial |
 |---|---|
@@ -31,10 +31,18 @@ On claude.ai, zip that folder and upload it under Customize → Skills, with cod
 Make an AI slop landing page for my grandma's book club
 Sloppify a pricing page for a todo app, terminal flavor
 Make the sloppiest possible README for a CLI that renames files
+/sloppify stripe.com
+/sloppify stripe.com 40%
 Use sloppify to score stripe.com
 ```
 
 You get one self-contained HTML file, presented in character, and every reply ends with its slop score.
+
+Give it a domain or URL and it remakes that site's first page as slop: same name, same product, same sections, every tell turned up, with the before and after score.
+Ask it to score a site instead and you get an honest audit.
+
+By default it aims for 75% slop or more and stops as soon as it gets there.
+Name a number ("40% slop") to get about that much, or ask for maximum slop to push every check to 100%.
 
 ## Flavors
 
@@ -82,6 +90,8 @@ node skills/sloppify/scripts/slop-score.mjs stripe.com --audit
 
 It takes a domain, URL or local file.
 For pages that render with JavaScript, save the page from your browser and score the file.
+
+`node skills/sloppify/scripts/grab-page.mjs stripe.com` prints the outline a remake starts from: name, nav, headings with their text, calls to action and footer.
 
 ## Guardrails
 

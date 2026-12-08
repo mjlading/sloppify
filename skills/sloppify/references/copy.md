@@ -136,7 +136,7 @@ Subheadline template:
 
 **Trusted by:** Acme Corp, Globex, Initech, Quantumly, NovaCorp, Vertex Labs, Pinnacle, Lumina.
 
-**Pricing:**
+**Pricing** (in a `.check-list`, which draws the ✅ itself, so leave it out of the item text):
 - Starter, $0/mo, "Perfect for individuals getting started": ✅ Up to 3 projects, ✅ Basic analytics, ✅ Community support.
 - Pro, $29/mo, "Most Popular 🔥", "For growing teams ready to scale": ✅ Everything in Starter, plus..., ✅ Unlimited projects, ✅ AI-powered insights ✨, ✅ Priority support.
 - Enterprise, Custom, "For organizations that need more": ✅ Everything in Pro, ✅ Dedicated success manager, ✅ SSO and SAML, ✅ Custom integrations. The button says "Contact Sales".

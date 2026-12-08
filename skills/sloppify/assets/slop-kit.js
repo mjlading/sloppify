@@ -68,6 +68,22 @@
   document.querySelectorAll("[data-typewriter]").forEach((el) => {
     const words = el.dataset.typewriter.split("|").map((w) => Array.from(w));
     if (reduce || !words.length) return;
+    // Reserve the height of the tallest word, so a longer word re-wrapping the headline never shoves the page.
+    const box = el.closest("h1, h2, h3, .headline") || el.parentElement;
+    const reserve = () => {
+      const shown = el.textContent;
+      box.style.minHeight = "";
+      let tallest = 0;
+      for (const word of words) {
+        el.textContent = word.join("");
+        tallest = Math.max(tallest, box.getBoundingClientRect().height);
+      }
+      el.textContent = shown;
+      box.style.minHeight = `${Math.ceil(tallest)}px`;
+    };
+    reserve();
+    document.fonts?.ready.then(reserve);
+    addEventListener("resize", reserve);
     let w = 0, c = words[0].length, deleting = true;
     const tick = () => {
       const word = words[w];
