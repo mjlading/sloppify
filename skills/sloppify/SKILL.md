@@ -170,6 +170,5 @@ Skip the MAXIMUM SLOP target in that mode; anything from A DASH OF SLOP to SLOPP
 
 ## Guardrails
 
-- Use only invented companies, products and people. No real brand logos, no real people's names or photos in testimonials, and nothing styled to pass as a real organization's page.
 - Keep text readable; slop has bad taste, not bad contrast.
 - Keep the kit's `prefers-reduced-motion` block. It costs nothing and keeps the joke from making anyone motion-sick.

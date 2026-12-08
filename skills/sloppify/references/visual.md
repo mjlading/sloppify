@@ -120,7 +120,6 @@ Maximum slop does not choose between the waves: stack these on top of the purple
 - Avatars are gradient circles with initials, stacked and overlapping.
 - Mix every icon style on one page: emoji, thin line icons, Unicode glyphs (◆ ✦ ⬢ ●) and a 3D blob.
 - Decorative sparklines: tiny SVG polylines under numbers, connected to no data.
-- Never real photos and never real logos.
 
 ## Motion
 
