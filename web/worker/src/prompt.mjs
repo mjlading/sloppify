@@ -60,11 +60,7 @@ export function userMessage({ mode, subject, url, flavor, target, grab, retry })
     lines.push(`/sloppify ${url}`, "", "Remake this site's first page as slop, following \"Sloppifying an existing site\".");
     lines.push(`Flavor: ${flavor === "auto" ? "pick it from the site, as the skill says" : flavor}.`);
   } else {
-    lines.push(
-      subject
-        ? `Make this, as AI slop: ${subject}`
-        : "Make something as AI slop: invent a pointless AI startup with the name generator, and build its product.",
-    );
+    lines.push(`Make this, as AI slop: ${subject}`);
     lines.push(`Flavor: ${flavor === "auto" ? "pick one as the skill says" : flavor}.`);
   }
   lines.push(`Slop target: ${describeTarget(target)}.`);

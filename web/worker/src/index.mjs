@@ -113,6 +113,7 @@ function readGenerateBody(body) {
   const flavor = body.flavor === "auto" || FLAVORS.includes(body.flavor) ? body.flavor : "auto";
   const target = TARGETS.test(String(body.target)) ? String(body.target) : "default";
   const subject = typeof body.subject === "string" ? body.subject.replace(/\s+/g, " ").trim().slice(0, 160) : "";
+  if (mode === "create" && !subject) return { error: "Name something to ruin first." };
   let retry;
   if (body.retry && Array.isArray(body.retry.checks)) {
     // Only the scorer's own check names and hints can come back, so a retry cannot smuggle in a prompt.

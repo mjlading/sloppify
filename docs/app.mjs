@@ -8,6 +8,50 @@ const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
 const API = LOCAL ? "http://127.0.0.1:8771" : document.querySelector('meta[name="sloppify-api"]').content;
 const $ = (id) => document.getElementById(id);
 
+// ===== Tagline: a random one per visit, then a new one every few seconds =====
+// Each fits on one line on a laptop, so swapping them never moves the layout.
+const TAGLINES = [
+  "Industrial-grade AI slop, made on purpose.",
+  "Every gradient. No substance.",
+  "Technically a website.",
+  "Unburdened by editorial judgment.",
+  "Zero taste, infinite throughput.",
+  "Freshly extruded from the latent space.",
+  "The exact site you were afraid it would build.",
+  "We automated the part nobody wanted.",
+  "Purple gradients at industrial scale.",
+  "Bento grids all the way down.",
+  "Three sparkles and a dark mode, on demand.",
+  "Rounded corners for a flat idea.",
+  "Now with 40% more ambient glow.",
+  "Waitlist energy, zero waitlist.",
+  "Reimagining the art of saying nothing.",
+  "Enterprise-ready vaporware in under a minute.",
+  "Elevate your workflow, whatever that means.",
+  "Disrupting the space between two divs.",
+  "Skip the agency. Get the slop directly.",
+  "Approved by no one. Deployed immediately.",
+  "The internet had too much signal anyway.",
+  "Finally, a faster way to produce nothing.",
+];
+{
+  const lede = document.querySelector(".lede");
+  const order = [...TAGLINES].sort(() => Math.random() - 0.5);
+  let i = 0;
+  lede.textContent = order[0];
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    setInterval(() => {
+      if (lede.matches(":hover") || document.hidden) return;
+      lede.classList.add("swapping");
+      setTimeout(() => {
+        i = (i + 1) % order.length;
+        lede.textContent = order[i];
+        lede.classList.remove("swapping");
+      }, 220);
+    }, 8000);
+  }
+}
+
 // ===== Mode switch (a tablist with arrow-key navigation) =====
 const tabs = [...document.querySelectorAll('[role="tab"]')];
 const selectTab = (tab, focus = false) => {
