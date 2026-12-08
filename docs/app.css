@@ -271,14 +271,6 @@ textarea { font-size: 13px; resize: vertical; font-family: ui-monospace, Consola
   pointer-events: none;
   z-index: 9998;
 }
-@media (prefers-reduced-motion: reduce) {
-  #panel-create .go:hover:not(:disabled),
-  #panel-remake .go:hover:not(:disabled),
-  #panel-create .go.breaching,
-  #panel-remake .go.breaching { transform: none; }
-  .prism-face::after { animation: none !important; }
-  .prism-canvas { display: none; }
-}
 
 
 /* ===== The stage: where the slop shows up ===== */

@@ -810,7 +810,7 @@ let prismRaf = 0;
 let prismClock = 0;
 
 function startPrismLoop() {
-  if (!prismRaf && !reducedMotion()) prismRaf = requestAnimationFrame(tickPrism);
+  if (!prismRaf) prismRaf = requestAnimationFrame(tickPrism);
 }
 
 for (const btn of prismButtons) {
@@ -837,7 +837,6 @@ for (const btn of prismButtons) {
     startPrismLoop();
   });
   btn.addEventListener("pointermove", (e) => {
-    if (reducedMotion()) return;
     const r = btn.getBoundingClientRect();
     const lx = e.clientX - r.left;
     const ly = e.clientY - r.top;
@@ -850,9 +849,9 @@ for (const btn of prismButtons) {
     trails.push({
       x: e.clientX,
       y: e.clientY,
-      vx: (Math.random() - 0.5) * 0.9 - st.tx * 0.55,
-      vy: (Math.random() - 0.5) * 0.9 - st.ty * 0.55,
-      r: 18 + Math.random() * 26,
+      vx: (Math.random() - 0.5) * 1.1 - st.tx * 0.7,
+      vy: (Math.random() - 0.5) * 1.1 - st.ty * 0.7,
+      r: 22 + Math.random() * 28,
       hue,
       life: 1,
     });
@@ -865,7 +864,7 @@ for (const btn of prismButtons) {
 }
 
 function triggerSlopBurst(btn) {
-  if (!btn || reducedMotion()) return;
+  if (!btn) return;
   const r = btn.getBoundingClientRect();
   if (!r.width || !r.height) return;
   const st = prismStates.get(btn);
@@ -895,8 +894,8 @@ function triggerSlopBurst(btn) {
 
   // Slow luminous caustic blooms radiating from click impact.
   blooms.push(
-    { x: cx, y: cy, r: 24, maxR: 170, hue: 192, life: 1, speed: 0.015 },
-    { x: cx, y: cy, r: 16, maxR: 215, hue: 326, life: 1, speed: 0.012 },
+    { x: cx, y: cy, r: 28, maxR: 190, hue: 192, life: 1, speed: 0.014 },
+    { x: cx, y: cy, r: 20, maxR: 235, hue: 326, life: 1, speed: 0.011 },
   );
 
   // 32 slow, trippy curl-swirling spectral filaments drifting and shifting hue over ~1.8–2.1 s.
