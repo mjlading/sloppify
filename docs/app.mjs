@@ -55,15 +55,27 @@ const VERDICTS = {
 const verdict = (score) => VERDICTS[score.level.at];
 
 const setStatus = (text, error = false) => {
+  $("stage-head").hidden = false;
   $("status").textContent = text;
   $("status").classList.toggle("error", error);
 };
 
+// The stage shows one thing at a time: the idle message, the slop itself, or the list of checks.
+let checksLabel = "See all checks";
+const setView = (view) => {
+  $("idle").hidden = view !== "idle";
+  $("frame").hidden = view !== "frame";
+  $("checks").hidden = view !== "checks";
+  const toggle = $("toggle-checks");
+  toggle.setAttribute("aria-expanded", String(view === "checks"));
+  toggle.textContent = view === "checks" ? "Back to the slop" : checksLabel;
+};
+$("toggle-checks").addEventListener("click", () => setView($("checks").hidden ? "checks" : "frame"));
+
 const resetResult = () => {
-  $("result").hidden = false;
-  for (const id of ["scorebar", "preview", "tools", "checks"]) $(id).hidden = true;
+  for (const id of ["scorebar", "tools", "toggle-checks"]) $(id).hidden = true;
   $("frame").removeAttribute("srcdoc");
-  $("checks").open = false;
+  setView("idle");
   setStatus("");
 };
 
@@ -127,12 +139,12 @@ async function streamPage(body, onProgress) {
       } else if (msg.type === "message_delta") {
         stopReason = msg.delta?.stop_reason ?? stopReason;
       } else if (msg.type === "error") {
-        throw new Error(msg.error?.type === "overloaded_error" ? "Claude is busy right now. Try again in a minute." : msg.error?.message || "Claude stopped with an error.");
+        throw new Error(msg.error?.type === "overloaded_error" ? "Claude is busy making someone else's slop. Try again in a minute." : msg.error?.message || "Claude stopped with an error.");
       }
     }
   }
-  if (stopReason === "refusal") throw new Error("Claude declined to write this page. Try another subject.");
-  if (stopReason === "max_tokens") throw new Error("The page came out too long to finish. Try again.");
+  if (stopReason === "refusal") throw new Error("Claude declined to make this one. Try another subject.");
+  if (stopReason === "max_tokens") throw new Error("The slop came out too long to finish. Try again.");
   return text;
 }
 
@@ -142,13 +154,25 @@ const pageKind = (html) => {
   const kind = html.match(/<meta\s+name=["']sloppify-kind["']\s+content=["']([a-z]+)["']/i)?.[1]?.toLowerCase();
   return PAGE_KINDS.includes(kind) ? kind : "landing";
 };
-const KIND_NAMES = { landing: "landing page", app: "app screen", dashboard: "dashboard", deck: "slide deck" };
+
+// A half-written page, cut back to a point where it renders as a page: never inside a script, style,
+// comment or tag, which would otherwise spill their contents onto the screen as text.
+const previewable = (text) => {
+  let s = text.slice(Math.max(0, text.search(/<!DOCTYPE html|<html[\s>]/i)));
+  for (const [open, close] of [["<script", "</script"], ["<style", "</style"], ["<!--", "-->"], ["<textarea", "</textarea"], ["<title", "</title"]]) {
+    const o = s.toLowerCase().lastIndexOf(open);
+    if (o > s.toLowerCase().lastIndexOf(close)) s = s.slice(0, o);
+  }
+  const lt = s.lastIndexOf("<");
+  if (lt > s.lastIndexOf(">")) s = s.slice(0, lt);
+  return s;
+};
 
 // Claude is asked for the document alone; this trims anything around it, just in case.
 const extractHtml = (text) => {
   const start = text.search(/<!DOCTYPE html|<html[\s>]/i);
   const end = text.lastIndexOf("</html>");
-  if (start < 0) throw new Error("Claude's reply wasn't a web page. Try again.");
+  if (start < 0) throw new Error("Claude's reply wasn't slop, or even a web page. Try again.");
   return text.slice(start, end > start ? end + 7 : undefined);
 };
 
@@ -164,19 +188,17 @@ function showScore(score, { before } = {}) {
   if (before) {
     const was = document.createElement("span");
     was.className = "was";
-    was.textContent = `The original scored ${before.pct}%.`;
+    was.textContent = `The original: ${before.pct}%.`;
     box.append(was);
   }
-  bar.append(box);
-  if (score.thin) {
-    const p = document.createElement("p");
-    p.className = "note";
-    p.textContent = `Only ${score.words} words came back, so this page probably fills itself in with JavaScript and the score undercounts. Save it from your browser and paste its HTML instead.`;
-    bar.append(p);
-  }
+  bar.replaceChildren(...box.childNodes);
   bar.hidden = false;
   showChecks(score);
 }
+const thinNote = (score) =>
+  score.thin
+    ? ` Only ${score.words} words came back: the page probably renders with JavaScript. Paste its HTML instead.`
+    : "";
 
 function showChecks(score) {
   const list = $("checks-list");
@@ -215,18 +237,18 @@ function showChecks(score) {
     section.append(h, ul);
     list.append(section);
   }
-  const present = score.audit ? score.inFull : score.passed;
-  const asKind = score.audit ? "" : ` for a ${KIND_NAMES[score.kind] ?? score.kind}`;
-  $("checks-summary").textContent = `${present} of ${score.total} tells ${score.audit ? "found" : "present"}${asKind}: see all checks`;
-  $("checks").hidden = false;
+  checksLabel = `See all ${score.total} checks`;
+  $("toggle-checks").hidden = false;
+  $("toggle-checks").textContent = checksLabel;
 }
 
 let current = { html: "", name: "slop.html" };
 function showPage(html, name) {
   current = { html, name };
   $("frame").srcdoc = html;
-  $("preview").hidden = false;
+  if ($("checks").hidden) setView("frame");
   $("tools").hidden = false;
+  $("open").hidden = $("download").hidden = false;
 }
 $("open").addEventListener("click", () => {
   const url = URL.createObjectURL(new Blob([current.html], { type: "text/html" }));
@@ -265,16 +287,17 @@ async function generate(form) {
     let lastPreview = 0;
     const text = await streamPage({ mode, subject, url, flavor, target, retry }, ({ phase, message, text }) => {
       const secs = Math.round((Date.now() - started) / 1000);
-      const again = attempt > 1 ? " (second try)" : "";
+      const again = attempt > 1 ? ", take two" : "";
       if (phase === "writing") {
-        setStatus(`Claude is writing the page${again}: ${(text.length / 1024).toFixed(0)} KB so far, ${secs} s.`);
+        setStatus(`Claude is generating slop${again}: ${(text.length / 1024).toFixed(0)} KB so far, ${secs} s.`);
         // Show the page filling in, a couple of times a second at most.
         if (Date.now() - lastPreview > 2500 && /<body/i.test(text)) {
           lastPreview = Date.now();
-          showPage(inlineKit(text.slice(text.search(/<!DOCTYPE html|<html[\s>]/i)), { css, js }), name);
+          showPage(inlineKit(previewable(text), { css, js }), name);
         }
       } else {
-        setStatus(`${message}${again}…`);
+        const said = { reading: message, thinking: "Claude is planning the slop" }[phase] ?? message;
+        setStatus(`${said}${again}…`);
       }
     });
     page = inlineKit(extractHtml(text), { css, js });
@@ -294,12 +317,7 @@ async function generate(form) {
   showPage(page, name);
   const beforeScore = before ? await before.catch(() => null) : null;
   showScore(score, { before: beforeScore });
-  const secs = Math.round((Date.now() - started) / 1000);
-  setStatus(
-    onTarget(score)
-      ? `Done in ${secs} s, on target (${describeGoal(target)}).`
-      : `Done in ${secs} s. It missed the target (${describeGoal(target)}) after two tries, but here it is anyway.`,
-  );
+  setStatus(onTarget(score) ? "" : `Missed the target (${describeGoal(target)}) twice, so here it is anyway.`);
 }
 
 // ===== Score a site =====
@@ -307,15 +325,16 @@ async function scoreSite(form) {
   const html = form.elements.html.value.trim();
   const url = form.elements.url.value.trim();
   if (!html && !url) throw new Error("Give a website address, or paste a page's HTML.");
-  setStatus(html ? "Scoring the pasted page…" : `Reading ${url}…`);
+  setStatus(html ? "Measuring the pasted page…" : `Reading ${url}…`);
   const page = html ? { html, css: [] } : await fetchPage(url);
   const score = scorePage({ html: page.html, linkedCss: page.css, audit: true, fetched: true });
   showScore(score);
-  $("checks").open = true;
-  const what = html ? "The pasted page" : new URL(page.url).hostname;
-  const css = page.css.length ? `, with ${page.css.length} stylesheet${page.css.length === 1 ? "" : "s"}` : "";
-  const missed = page.cssFailures?.length ? ` ${page.cssFailures.length} more couldn't be read, so the score may undercount.` : "";
-  setStatus(`${what}, scored${css}.${missed}`);
+  // There is no slop to show here, only the evidence.
+  $("tools").hidden = false;
+  $("open").hidden = $("download").hidden = $("toggle-checks").hidden = true;
+  setView("checks");
+  const missed = page.cssFailures?.length ? `${page.cssFailures.length} stylesheets couldn't be read, so the score may undercount.` : "";
+  setStatus(`${missed}${thinNote(score)}`.trim());
 }
 
 for (const form of document.querySelectorAll("form.panel")) {
@@ -324,11 +343,14 @@ for (const form of document.querySelectorAll("form.panel")) {
     const buttons = document.querySelectorAll(".go");
     buttons.forEach((b) => (b.disabled = true));
     resetResult();
-    $("result").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    // On a desktop the stage is already on screen; on a phone it is below the form.
+    if (!matchMedia("(min-width: 900px)").matches) {
+      $("result").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    }
     try {
       await (form.dataset.mode === "score" ? scoreSite(form) : generate(form));
     } catch (err) {
-      setStatus(err.message === "Failed to fetch" ? "The tool couldn't be reached. Check your connection and try again." : err.message, true);
+      setStatus(err.message === "Failed to fetch" ? "The slop factory couldn't be reached. Check your connection and try again." : err.message, true);
     } finally {
       buttons.forEach((b) => (b.disabled = false));
     }
