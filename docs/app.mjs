@@ -861,6 +861,12 @@ for (const btn of prismButtons) {
     st.lastClickX = e.clientX;
     st.lastClickY = e.clientY;
   });
+  // Burst on the click itself: the form's submit never fires while a required field is empty.
+  // Pressing Enter in a field also clicks this button, and bursts from its centre.
+  btn.addEventListener("click", () => {
+    triggerSlopBurst(btn);
+    st.lastClickX = st.lastClickY = 0;
+  });
 }
 
 function triggerSlopBurst(btn) {
@@ -1077,9 +1083,7 @@ for (const form of document.querySelectorAll("form.panel")) {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const activeBtn = form.querySelector(".go");
-    const isSlopBuild = form.dataset.mode !== "score";
-    if (isSlopBuild) {
-      triggerSlopBurst(activeBtn);
+    if (form.dataset.mode !== "score") {
       activeBtn?.classList.add("breaching");
       startPrismLoop();
     }
