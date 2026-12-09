@@ -13,8 +13,8 @@ MODEL = "claude-haiku-5-5"
 EFFORT = "low"
 FAST_MODEL = "qwen-3.8-27b"
 # Generations per visitor per day, and for everyone together per day.
-DAILY_PER_IP = "12"
-DAILY_TOTAL = "150"
+DAILY_PER_IP = "60"
+DAILY_TOTAL = "750"
 
 # Daily counters. Create with: npx wrangler kv namespace create LIMITS
 [[kv_namespaces]]
