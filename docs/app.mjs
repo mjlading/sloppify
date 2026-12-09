@@ -49,6 +49,7 @@ const TAGLINES = [
   "If a LinkedIn post were a CSS file.",
   "We gave a billion-dollar chip a box shadow.",
   "I came, I prompted, I shipped.",
+  "Slop at the speed of thought.",
 ];
 {
   const lede = document.querySelector(".lede");
