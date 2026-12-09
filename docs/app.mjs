@@ -174,11 +174,14 @@ const loadCompareShot = (url) => {
 let checksLabel = "See all checks";
 let stageView = "idle";
 const setView = (view) => {
+  const wasFrame = stageView === "frame";
   stageView = view;
   if (view !== "frame") setCompare(false);
   $("idle").hidden = view !== "idle";
   $("checks").hidden = view !== "checks";
   syncFrames();
+  // Back from the checks list, the slop frame returns from display: none.
+  if (view === "frame" && !wasFrame) nudgeFrame(frames[activeIdx]);
   const toggle = $("toggle-checks");
   toggle.setAttribute("aria-expanded", String(view === "checks"));
   toggle.textContent = view === "checks" ? "Back to the slop" : checksLabel;
@@ -558,18 +561,21 @@ function syncFrames() {
   frames.forEach((f, i) => {
     const isActive = i === activeIdx;
     const isPending = i === pendingIdx && !isActive;
-    if (stageView !== "frame") {
-      f.hidden = true;
-      return;
-    }
-    f.hidden = !(isActive || isPending);
-    f.style.visibility = "visible";
-    // Keep the pending buffer ON TOP at opacity 0 (never occluded behind an opaque iframe) so Chromium's
-    // OOPIF occlusion culling never skips painting its GPU surface.
+    // The sandboxed preview runs out of process, and Chromium can leave such an iframe blank after it comes
+    // back from display: none. So inside the slop view neither frame is ever hidden: the spare one waits,
+    // empty, at opacity 0, and the pending one paints ON TOP at opacity 0 so it is never culled behind the other.
+    f.hidden = stageView !== "frame";
     f.style.zIndex = isPending ? "2" : isActive ? "1" : "0";
     f.style.opacity = isActive ? "1" : "0";
     f.style.pointerEvents = isActive ? "auto" : "none";
   });
+}
+
+// Chromium sometimes keeps showing a stale, blank surface for a swapped-in out-of-process iframe until
+// something resizes it (opening DevTools does). Shrink it by a pixel for one frame so it presents its paint.
+function nudgeFrame(f) {
+  f.style.height = "calc(100% - 1px)";
+  requestAnimationFrame(() => requestAnimationFrame(() => { f.style.height = ""; }));
 }
 
 function commitSwap(i, seq) {
@@ -578,10 +584,11 @@ function commitSwap(i, seq) {
   activeIdx = i;
   pendingIdx = -1;
   syncFrames();
-  // Nudge compositor on next frame so Brave/Chromium always presents the swapped OOPIF surface.
-  requestAnimationFrame(() => {
-    frames[activeIdx].style.transform = "translateZ(0)";
-  });
+  // Empty the frame that just went out of view, so its animations stop running behind the slop.
+  const spare = frames[1 - i];
+  spare.dataset.seq = "";
+  spare.removeAttribute("srcdoc");
+  nudgeFrame(frames[i]);
 }
 
 // Swap the back buffer in once painted; if the active frame ever navigates unexpectedly, restore the slop.
@@ -591,7 +598,9 @@ frames.forEach((f, i) => {
     // First load for this render sequence (may arrive after the 250 ms fallback swap if external fonts are slow).
     if (seq && Number(f.dataset.loadedSeq || 0) !== seq) {
       f.dataset.loadedSeq = String(seq);
-      commitSwap(i, seq);
+      // The 250 ms fallback may already have swapped this frame in before it finished loading.
+      if (i === activeIdx && i !== pendingIdx) nudgeFrame(f);
+      else commitSwap(i, seq);
       return;
     }
     if (i !== activeIdx || !current.html || Date.now() - lastRestore < 500) return;
