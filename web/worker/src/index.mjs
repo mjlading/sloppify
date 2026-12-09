@@ -46,8 +46,8 @@ async function takeGeneration(env, ip) {
     if (!success) return "Too many pages at once. Wait a minute and try again.";
   }
   if (!env.LIMITS) return null;
-  const perIp = Number(env.DAILY_PER_IP || 12);
-  const total = Number(env.DAILY_TOTAL || 150);
+  const perIp = Number(env.DAILY_PER_IP || 60);
+  const total = Number(env.DAILY_TOTAL || 750);
   const ipKey = `gen:${today()}:${ip}`;
   const allKey = `gen:${today()}:all`;
   const [mine, all] = await Promise.all([env.LIMITS.get(ipKey), env.LIMITS.get(allKey)]);
