@@ -7,7 +7,7 @@
 //   POST /api/share         -> { id }                                                   stores generated slop in KV (14 d)
 //   GET  /api/share/:id     -> { html, name, meta }                                     loads a shared slop page
 //   POST /api/generate      -> a server-sent event stream while the model writes the page
-//        { mode: "create" | "remake", subject?, url?, flavor, target, retry? }
+//        { mode: "create" | "remake" | "image", subject?, url?, image?, flavor, target, speed?, retry? }
 //
 // Scoring and inlining the kit run in the visitor's browser, so this Worker stays within the Free plan.
 
@@ -347,15 +347,40 @@ async function handlePage(request, env, cors) {
 
 // ===== Generating a page =====
 const TARGETS = /^(?:default|max|\d{1,2}|100)$/;
+const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+const MAX_IMAGE_BASE64 = 4_000_000;
+
+function readImage(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  let mediaType = typeof raw.mediaType === "string" ? raw.mediaType.trim().toLowerCase() : "";
+  let data = typeof raw.data === "string" ? raw.data.trim() : "";
+  const dataUrl = data.match(/^data:(image\/[a-z0-9+.-]+);base64,(.+)$/i);
+  if (dataUrl) {
+    if (!mediaType) mediaType = dataUrl[1].toLowerCase();
+    data = dataUrl[2];
+  }
+  data = data.replace(/\s+/g, "");
+  if (!IMAGE_TYPES.has(mediaType)) return { error: "Use a JPEG, PNG, WebP, or GIF image." };
+  if (!data) return { error: "Add an image to sloppify first." };
+  if (data.length > MAX_IMAGE_BASE64) return { error: "That image is too large. Try one under 3 MB." };
+  if (!/^[A-Za-z0-9+/]+=*$/.test(data)) return { error: "That doesn't look like a valid image." };
+  return { mediaType, data };
+}
 
 function readGenerateBody(body) {
-  const mode = body?.mode === "remake" ? "remake" : body?.mode === "create" ? "create" : null;
+  const mode = ["create", "remake", "image"].includes(body?.mode) ? body.mode : null;
   if (!mode) return { error: "Unknown mode." };
   const flavor = body.flavor === "auto" || FLAVORS.includes(body.flavor) ? body.flavor : "auto";
   const target = TARGETS.test(String(body.target)) ? String(body.target) : "default";
   const speed = body?.speed === "slow" ? "slow" : "fast";
   const subject = typeof body.subject === "string" ? body.subject.replace(/\s+/g, " ").trim().slice(0, 160) : "";
   if (mode === "create" && !subject) return { error: "Name something to ruin first." };
+  let image = null;
+  if (mode === "image") {
+    image = readImage(body.image);
+    if (!image) return { error: "Add an image to sloppify first." };
+    if (image.error) return { error: image.error };
+  }
   let retry;
   if (body.retry && Array.isArray(body.retry.checks)) {
     // Only the scorer's own check names and hints can come back, so a retry cannot smuggle in a prompt.
@@ -364,7 +389,7 @@ function readGenerateBody(body) {
       checks: body.retry.checks.filter((c) => typeof c === "string").slice(0, 48).map((c) => c.slice(0, 200)),
     };
   }
-  return { mode, flavor, target, speed, subject, url: body.url, retry };
+  return { mode, flavor, target, speed, subject, url: body.url, image, retry };
 }
 
 // For local development without an API key (MOCK=1 in .dev.vars): replays the KnitFlow demo, without its
@@ -494,6 +519,8 @@ function generate(env, params) {
         } else {
           throw grabResult.reason;
         }
+      } else if (params.mode === "image") {
+        screenshot = params.image;
       }
       const useFast = params.speed === "fast" && Boolean(env.CEREBRAS_API_KEY);
       await send({

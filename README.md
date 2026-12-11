@@ -1,6 +1,6 @@
 # sloppify ✨
 
-**[▶ Try it in your browser](https://mjlading.github.io/sloppify/)**: make a slop page, sloppify any website, or score one.
+**[▶ Try it in your browser](https://mjlading.github.io/sloppify/)**: make a slop page, sloppify any website or image, or score one.
 Or see the [KnitFlow AI demo](https://mjlading.github.io/sloppify/demo/), knitting but smarter.
 
 A Claude skill that builds the sloppiest AI-generated design possible, remakes any existing website as slop, and scores how sloppy any real website is.

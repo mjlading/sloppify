@@ -114,6 +114,144 @@ if (remakeUrl) {
   remakeUrl.addEventListener("paste", () => setTimeout(() => warmUrl(remakeUrl.value), 50));
 }
 
+// ===== Image input (file picker, drag-and-drop, clipboard paste) =====
+const MAX_IMAGE_DIM = 1280;
+let selectedImage = null;
+
+function prepareImage(file) {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const origW = img.naturalWidth || img.width;
+      const origH = img.naturalHeight || img.height;
+      if (!origW || !origH) return reject(new Error("Couldn't read that image."));
+      const scale = Math.min(1, MAX_IMAGE_DIM / Math.max(origW, origH));
+      const w = Math.max(1, Math.round(origW * scale));
+      const h = Math.max(1, Math.round(origH * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+
+      let mediaType = "image/jpeg";
+      let dataUrl = "";
+      if (file.type === "image/png") {
+        ctx.drawImage(img, 0, 0, w, h);
+        const pngUrl = canvas.toDataURL("image/png");
+        if (pngUrl.length <= 1_200_000) {
+          mediaType = "image/png";
+          dataUrl = pngUrl;
+        }
+      }
+      if (!dataUrl) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+        if (dataUrl.length > 2_500_000) dataUrl = canvas.toDataURL("image/jpeg", 0.68);
+      }
+      const comma = dataUrl.indexOf(",");
+      const data = comma >= 0 ? dataUrl.slice(comma + 1) : "";
+      if (!data || data.length > 3_800_000) return reject(new Error("That image is too large. Try a smaller one."));
+      resolve({
+        mediaType,
+        data,
+        dataUrl,
+        name: file.name || "pasted-image.png",
+        width: origW,
+        height: origH,
+      });
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("Couldn't read that image. Try a PNG, JPEG, WebP, or GIF."));
+    };
+    img.src = objectUrl;
+  });
+}
+
+function clearImage() {
+  selectedImage = null;
+  const input = $("image-input");
+  if (input) input.value = "";
+  $("image-thumb")?.removeAttribute("src");
+  if ($("image-empty")) $("image-empty").hidden = false;
+  if ($("image-preview")) $("image-preview").hidden = true;
+  $("image-dropzone")?.classList.remove("has-image");
+}
+
+async function setImageFile(file) {
+  if (!file) return;
+  if (file.type && !file.type.startsWith("image/")) {
+    setStatus("Pick an image file (PNG, JPEG, WebP, or GIF).", true);
+    return;
+  }
+  try {
+    const prepared = await prepareImage(file);
+    selectedImage = prepared;
+    $("image-thumb").src = prepared.dataUrl;
+    $("image-name").textContent = prepared.name;
+    $("image-dims").textContent = `${prepared.width} × ${prepared.height}`;
+    $("image-empty").hidden = true;
+    $("image-preview").hidden = false;
+    $("image-dropzone").classList.add("has-image");
+    if ($("status").classList.contains("error")) setStatus("");
+  } catch (err) {
+    clearImage();
+    setStatus(err.message, true);
+  }
+}
+
+const imageInput = $("image-input");
+const imageDropzone = $("image-dropzone");
+if (imageInput && imageDropzone) {
+  imageInput.addEventListener("change", () => {
+    const file = imageInput.files?.[0];
+    if (file) setImageFile(file);
+  });
+  $("image-change").addEventListener("click", () => imageInput.click());
+  $("image-clear").addEventListener("click", clearImage);
+
+  let dragDepth = 0;
+  imageDropzone.addEventListener("dragenter", (e) => {
+    e.preventDefault();
+    dragDepth++;
+    imageDropzone.classList.add("dragging");
+  });
+  imageDropzone.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+  });
+  imageDropzone.addEventListener("dragleave", () => {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (!dragDepth) imageDropzone.classList.remove("dragging");
+  });
+  imageDropzone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dragDepth = 0;
+    imageDropzone.classList.remove("dragging");
+    const file = e.dataTransfer?.files?.[0];
+    if (file) setImageFile(file);
+  });
+  document.addEventListener("paste", (e) => {
+    if ($("panel-image")?.hidden) return;
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type.startsWith("image/")) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          setImageFile(file);
+          return;
+        }
+      }
+    }
+  });
+}
+
 // ===== Shared pieces =====
 let kit;
 const loadKit = async () =>
@@ -160,16 +298,19 @@ $("toggle-compare").addEventListener("click", () => {
   }
 });
 
-const loadCompareShot = (url) => {
+const loadCompareImage = (src, { contain = false } = {}) => {
   const btn = $("toggle-compare");
   btn.hidden = true;
   setCompare(false);
-  if (!url) return;
+  $("compare").classList.toggle("contain", contain);
+  if (!src) return;
   const img = $("compare-img");
   img.onload = () => { btn.hidden = false; };
   img.onerror = () => { btn.hidden = true; };
-  img.src = `${API}/api/shot?url=${encodeURIComponent(url)}`;
+  img.src = src;
+  if (img.complete && img.naturalWidth) btn.hidden = false;
 };
+const loadCompareShot = (url) => loadCompareImage(url ? `${API}/api/shot?url=${encodeURIComponent(url)}` : "", { contain: false });
 
 // The stage shows one thing at a time: the idle message, the slop itself, or the list of checks.
 let checksLabel = "See all checks";
@@ -192,6 +333,7 @@ $("toggle-checks").addEventListener("click", () => setView($("checks").hidden ? 
 const resetResult = () => {
   for (const id of ["scorebar", "tools", "toggle-checks", "toggle-compare", "share", "bench"]) $(id).hidden = true;
   setCompare(false);
+  $("compare").classList.remove("contain");
   $("compare-img").removeAttribute("src");
   clearTimeout(swapTimer);
   renderSeq++;
@@ -687,7 +829,7 @@ $("download").addEventListener("click", () => {
 
 const slug = (s) => s.toLowerCase().replace(/^https?:\/\//, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48);
 
-// ===== Make a page / sloppify a site =====
+// ===== Make a page / sloppify a site / sloppify an image =====
 async function generate(form) {
   const mode = form.dataset.mode;
   const target = readTarget(form);
@@ -696,7 +838,21 @@ async function generate(form) {
   const speed = form.querySelector('input[name="speed"]:checked')?.value || "fast";
   const subject = form.elements.subject?.value.trim() ?? "";
   const url = form.elements.url?.value.trim() ?? "";
-  const name = mode === "remake" ? `${slug(url)}-sloppified.html` : `${slug(subject) || "slop-page"}.html`;
+  let image;
+  let compareDataUrl = null;
+  let imageLabel = "";
+  if (mode === "image") {
+    if (!selectedImage) throw new Error("Choose, drop, or paste an image first.");
+    image = { mediaType: selectedImage.mediaType, data: selectedImage.data };
+    compareDataUrl = selectedImage.dataUrl;
+    imageLabel = selectedImage.name.replace(/\.[^.]+$/, "");
+  }
+  const name =
+    mode === "remake"
+      ? `${slug(url)}-sloppified.html`
+      : mode === "image"
+        ? `${slug(subject || imageLabel) || "image"}-sloppified.html`
+        : `${slug(subject) || "slop-page"}.html`;
 
   const { css, js } = await loadKit();
   const before = mode === "remake" ? fetchPage(url).then((p) => scorePage({ html: p.html, linkedCss: p.css, audit: true, fetched: true })) : null;
@@ -708,7 +864,7 @@ async function generate(form) {
   let page;
   for (let attempt = 1; attempt <= 2; attempt++) {
     let lastPreview = 0;
-    const text = await streamPage({ mode, subject, url, flavor, target, speed, retry }, ({ phase, message, text }) => {
+    const text = await streamPage({ mode, subject, url, image, flavor, target, speed, retry }, ({ phase, message, text }) => {
       const secs = Math.round((Date.now() - started) / 1000);
       const again = attempt > 1 ? ", take two" : "";
       if (phase === "writing") {
@@ -746,9 +902,15 @@ async function generate(form) {
     url: mode === "remake" ? url : null,
   };
   showPage(page, name, { meta });
-  const benchLabel = mode === "remake" ? `${hostLabel(url)} (sloppified)` : subject.slice(0, 28) || "This slop";
+  const benchLabel =
+    mode === "remake"
+      ? `${hostLabel(url)} (sloppified)`
+      : mode === "image"
+        ? `${(subject || imageLabel || "Image").slice(0, 28)} (sloppified)`
+        : subject.slice(0, 28) || "This slop";
   showScore(score, { before: beforeScore, elapsedSec, benchLabel });
   if (mode === "remake") loadCompareShot(url);
+  else if (mode === "image" && compareDataUrl) loadCompareImage(compareDataUrl, { contain: true });
   setStatus(onTarget(score) ? "" : `Missed the target (${describeGoal(target)}) twice, so here it is anyway.`);
 }
 
@@ -792,7 +954,7 @@ async function scoreSite(form) {
 
 // ===== Perfected Optical Prism on Make slop / Sloppify it (0% CPU when idle) =====
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const prismButtons = [...document.querySelectorAll("#panel-create .go, #panel-remake .go")];
+const prismButtons = [...document.querySelectorAll("#panel-create .go, #panel-remake .go, #panel-image .go")];
 
 const prismCanvas = document.createElement("canvas");
 prismCanvas.className = "prism-canvas";

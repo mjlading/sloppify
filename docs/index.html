@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>sloppify: industrial-grade AI slop, made on purpose</title>
-<meta name="description" content="Make anything as AI slop, sloppify any website, or measure how much slop a site already has.">
+<meta name="description" content="Make anything as AI slop, sloppify any website or image, or measure how much slop a site already has.">
 <meta property="og:title" content="sloppify">
-<meta property="og:description" content="Make anything as AI slop, sloppify any website, or measure how much slop a site already has.">
+<meta property="og:description" content="Make anything as AI slop, sloppify any website or image, or measure how much slop a site already has.">
 <meta property="og:url" content="https://mjlading.github.io/sloppify/">
 <meta property="og:image" content="https://mjlading.github.io/sloppify/og-tool.png">
 <meta property="og:image:width" content="1200">
@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
-<link rel="stylesheet" href="app.css?v=1058ca7c7a">
+<link rel="stylesheet" href="app.css?v=271400d5c2">
 </head>
 <body>
 <header class="masthead">
@@ -38,6 +38,7 @@
     <div class="modes" role="tablist" aria-label="What to do">
       <button role="tab" id="tab-create" aria-controls="panel-create" aria-selected="true">Make slop</button>
       <button role="tab" id="tab-remake" aria-controls="panel-remake" aria-selected="false" tabindex="-1">Sloppify a site</button>
+      <button role="tab" id="tab-image" aria-controls="panel-image" aria-selected="false" tabindex="-1">Sloppify an image</button>
       <button role="tab" id="tab-score" aria-controls="panel-score" aria-selected="false" tabindex="-1">Measure slop</button>
     </div>
 
@@ -111,6 +112,65 @@
       </div>
     </form>
 
+    <form id="panel-image" class="panel" role="tabpanel" aria-labelledby="tab-image" data-mode="image" hidden>
+      <div class="field">
+        <label class="label" for="image-input">Image</label>
+        <div class="dropzone" id="image-dropzone">
+          <input id="image-input" name="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/*" class="dropzone-input">
+          <div class="dropzone-empty" id="image-empty">
+            <span class="dropzone-cta">Choose an image, drop one here, or paste</span>
+            <span class="dropzone-hint">Screenshot, mockup, photo, sketch — PNG, JPG, WebP, GIF</span>
+          </div>
+          <div class="dropzone-preview" id="image-preview" hidden>
+            <img id="image-thumb" alt="Selected image preview">
+            <div class="dropzone-meta">
+              <span class="dropzone-name" id="image-name"></span>
+              <span class="dropzone-dims" id="image-dims"></span>
+              <div class="dropzone-actions">
+                <button type="button" id="image-change">Replace</button>
+                <button type="button" id="image-clear">Remove</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <details class="paste">
+        <summary>Add a note (optional)</summary>
+        <label class="field">
+          <span class="label">Direction</span>
+          <input name="subject" maxlength="160" placeholder="Turn this sketch into a SaaS app" autocomplete="off">
+        </label>
+      </details>
+      <fieldset class="field">
+        <legend class="label">Slop flavour</legend>
+        <div class="choices">
+          <label><input type="radio" name="flavor" value="auto" checked><span>Match the image</span></label>
+          <label><input type="radio" name="flavor" value="classic"><span>Classic</span></label>
+          <label><input type="radio" name="flavor" value="editorial"><span>Editorial</span></label>
+          <label><input type="radio" name="flavor" value="terminal"><span>Terminal</span></label>
+          <label><input type="radio" name="flavor" value="light"><span>Light</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="field">
+        <legend class="label">How sloppy</legend>
+        <div class="choices">
+          <label><input type="radio" name="target" value="default" checked><span>Sloppy enough</span></label>
+          <label><input type="radio" name="target" value="max"><span>Unbearable</span></label>
+          <label class="exact"><input type="radio" name="target" value="exact"><span>About <input name="exact" type="number" min="5" max="95" step="5" value="30" aria-label="Slop percentage">%</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="field">
+        <legend class="label">Speed of slop</legend>
+        <div class="choices">
+          <label><input type="radio" name="speed" value="fast" checked><span>Instant (~3 s)</span></label>
+          <label><input type="radio" name="speed" value="slow"><span>Slow-cooked (~25 s)</span></label>
+        </div>
+      </fieldset>
+      <div class="actions">
+        <button type="submit" class="go">Sloppify it</button>
+      </div>
+    </form>
+
     <form id="panel-score" class="panel" role="tabpanel" aria-labelledby="tab-score" data-mode="score" hidden>
       <label class="field">
         <span class="label">Website</span>
@@ -149,13 +209,13 @@
     </div>
     <iframe id="frame" title="The generated slop" sandbox="allow-scripts" hidden></iframe>
     <div class="compare" id="compare" hidden style="--pos:50%">
-      <img id="compare-img" alt="Original website screenshot">
+      <img id="compare-img" alt="Original reference">
       <span class="compare-tag before">Original</span>
       <span class="compare-tag after">Slop</span>
       <div class="compare-rail" aria-hidden="true">
         <span class="compare-knob">◀ ▶</span>
       </div>
-      <input type="range" id="compare-range" min="0" max="100" value="50" aria-label="Compare original site and sloppified version">
+      <input type="range" id="compare-range" min="0" max="100" value="50" aria-label="Compare original and sloppified version">
     </div>
     <div class="checks" id="checks" hidden>
       <section class="bench" id="bench" hidden aria-label="How this score compares"></section>
@@ -164,6 +224,6 @@
   </div>
 </section>
 
-<script type="module" src="app.mjs?v=129219b44e"></script>
+<script type="module" src="app.mjs?v=caaae37c20"></script>
 </body>
 </html>
